@@ -30,9 +30,7 @@ public sealed class CreateBookingTests : ApiTestBase
     {
         var created = await CreateBookingAsync();
 
-        var stored = (await Api.GetBookingAsync(created.Bookingid)).As<Booking>();
-
-        stored.ShouldBe(created.Booking);
+        await ShouldBeStoredAsync(created.Bookingid, created.Booking);
     }
 
     [Test]
@@ -46,28 +44,48 @@ public sealed class CreateBookingTests : ApiTestBase
     }
 
     [Test]
-    public async Task CreateBooking_WithXml_ReturnsCreatedBookingXml()
+    public async Task CreateBooking_WithXml_StoresEveryField()
     {
-        var booking = BookingBuilder.Valid();
+        // depositpaid=true on purpose: false is broken in XML, see the KnownBug test below.
+        var booking = BookingBuilder.Valid() with { Depositpaid = true };
 
         var response = await Api.SendRawAsync(HttpMethod.Post, "booking", ToXml(booking), MediaTypes.TextXml, MediaTypes.Xml);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, response.ToString());
         var root = XDocument.Parse(response.Body).Root!;
         root.Name.LocalName.ShouldBe("created-booking");
-        Track(int.Parse(root.Element("bookingid")!.Value, CultureInfo.InvariantCulture));
-        root.Element("booking")!.Element("lastname")!.Value.ShouldBe(booking.Lastname);
+        var id = int.Parse(root.Element("bookingid")!.Value, CultureInfo.InvariantCulture);
+        Track(id);
+        FromXml(root.Element("booking")!).ShouldBe(booking);
+        await ShouldBeStoredAsync(id, booking);
     }
 
     [Test]
-    [KnownBug(Issues.XmlWithCharsetReturns500)]
-    [Description("The same XML body that works with 'text/xml' fails once the standard charset parameter is added.")]
-    public async Task CreateBooking_WithXmlAndCharsetParameter_Returns500_InsteadOfCreating()
+    [KnownBug(Issues.XmlDepositPaidFalseStoredAsTrue)]
+    [Description("In XML every depositpaid value, including false, is stored as true. The same value in JSON is stored correctly.")]
+    public async Task CreateBooking_WithXmlDepositPaidFalse_StoresTrue_InsteadOfFalse()
     {
-        var response = await Api.SendRawAsync(HttpMethod.Post, "booking", ToXml(BookingBuilder.Valid()),
-            MediaTypes.TextXml + "; charset=utf-8", MediaTypes.Xml);
+        var booking = BookingBuilder.Valid() with { Depositpaid = false };
 
-        response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        var response = await Api.SendRawAsync(HttpMethod.Post, "booking", ToXml(booking), MediaTypes.TextXml, MediaTypes.Json);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, response.ToString());
+        var created = response.As<CreatedBooking>();
+        Track(created.Bookingid);
+        await ShouldBeStoredAsync(created.Bookingid, booking with { Depositpaid = true });
+    }
+
+    [Test]
+    public async Task CreateBooking_WithFormUrlEncodedBody_AndJsonAccept_StoresTheBooking()
+    {
+        var booking = BookingBuilder.Valid() with { Additionalneeds = null };
+
+        var response = await Api.SendRawAsync(HttpMethod.Post, "booking", ToForm(booking), MediaTypes.FormUrlEncoded, MediaTypes.Json);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, response.ToString());
+        var created = response.As<CreatedBooking>();
+        Track(created.Bookingid);
+        await ShouldBeStoredAsync(created.Bookingid, booking);
     }
 
     [Test]
@@ -79,18 +97,50 @@ public sealed class CreateBookingTests : ApiTestBase
     }
 
     [Test]
-    [KnownBug(Issues.FormUrlEncodedCreateIsBroken)]
-    [Description("Docs list application/x-www-form-urlencoded as supported. The server answers 200 with a JavaScript error text and creates nothing.")]
-    public async Task CreateBooking_WithFormUrlEncoded_Returns200WithServerError_InsteadOfCreating()
+    [KnownBug(Issues.FormUrlEncodedResponseIsBroken)]
+    [Description("Docs list application/x-www-form-urlencoded responses. Asking for one returns a JavaScript error text, although the booking IS stored.")]
+    public async Task CreateBooking_WithFormUrlEncodedAccept_ReturnsErrorText_ButStoresTheBooking()
     {
         var booking = BookingBuilder.Valid();
-        var form = $"firstname={booking.Firstname}&lastname={booking.Lastname}&totalprice={booking.Totalprice}&depositpaid=true"
-                 + $"&bookingdates%5Bcheckin%5D={booking.Bookingdates.Checkin}&bookingdates%5Bcheckout%5D={booking.Bookingdates.Checkout}";
 
-        var response = await Api.SendRawAsync(HttpMethod.Post, "booking", form, MediaTypes.FormUrlEncoded, MediaTypes.FormUrlEncoded);
+        var response = await Api.SendRawAsync(HttpMethod.Post, "booking", ToForm(booking), MediaTypes.FormUrlEncoded, MediaTypes.FormUrlEncoded);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        response.Body.ShouldContain("formurlencoded is not a function");
+        response.Body.ShouldBe("formurlencoded is not a function");
+        var ids = await IdsByLastnameAsync(booking.Lastname);
+        ids.ToList().ForEach(Track);
+        ids.Length.ShouldBe(1, "the booking is stored even though the response is an error");
+    }
+
+    [Test]
+    [KnownBug(Issues.UnsupportedAcceptReturns418ButStores)]
+    [Description("An unsupported Accept answers 418 I'm a Teapot, yet the booking is stored: the client sees an error for a write that happened.")]
+    public async Task CreateBooking_WithUnsupportedAccept_Returns418_ButStoresTheBooking()
+    {
+        var booking = BookingBuilder.Valid();
+
+        var response = await Api.SendRawAsync(HttpMethod.Post, "booking", System.Text.Json.JsonSerializer.Serialize(booking, Json.Strict),
+            MediaTypes.Json, "text/plain");
+
+        ((int)response.StatusCode).ShouldBe(418);
+        var ids = await IdsByLastnameAsync(booking.Lastname);
+        ids.ToList().ForEach(Track);
+        ids.Length.ShouldBe(1, "the booking is stored even though the response is an error");
+    }
+
+    [Test]
+    [KnownBug(Issues.XmlWithCharsetReturns500)]
+    [Description("The same XML body that works with 'text/xml' fails once the standard charset parameter is added.")]
+    public async Task CreateBooking_WithXmlAndCharsetParameter_Returns500_InsteadOfCreating()
+    {
+        var booking = BookingBuilder.Valid();
+
+        var response = await Api.SendRawAsync(HttpMethod.Post, "booking", ToXml(booking),
+            MediaTypes.TextXml + "; charset=utf-8", MediaTypes.Xml);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        response.Body.ShouldBe("Internal Server Error");
+        (await IdsByLastnameAsync(booking.Lastname)).ShouldBeEmpty();
     }
 
     [TestCase("""{"firstname":"Jim"}""", TestName = "CreateBooking_WithOnlyFirstname_Returns500_InsteadOf400")]
@@ -102,6 +152,7 @@ public sealed class CreateBookingTests : ApiTestBase
         var response = await Api.SendRawAsync(HttpMethod.Post, "booking", body, MediaTypes.Json, MediaTypes.Json);
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        response.Body.ShouldBe("Internal Server Error");
     }
 
     [Test]
@@ -112,6 +163,7 @@ public sealed class CreateBookingTests : ApiTestBase
         var created = await CreateBookingAsync(BookingBuilder.Valid() with { Totalprice = 10.75m });
 
         created.Booking.Totalprice.ShouldBe(10m);
+        (await Api.GetBookingAsync(created.Bookingid)).As<Booking>().Totalprice.ShouldBe(10m);
     }
 
     [Test]
@@ -144,7 +196,7 @@ public sealed class CreateBookingTests : ApiTestBase
 
     [Test]
     [KnownBug(Issues.CheckoutBeforeCheckinAccepted)]
-    public async Task CreateBooking_WithCheckoutBeforeCheckin_IsAccepted_InsteadOfRejected()
+    public async Task CreateBooking_WithCheckoutBeforeCheckin_IsStoredAsSent_InsteadOfRejected()
     {
         var booking = BookingBuilder.Valid();
         var reversed = booking with
@@ -155,10 +207,12 @@ public sealed class CreateBookingTests : ApiTestBase
         var response = await Api.CreateBookingAsync(reversed);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        Track(response.As<CreatedBooking>().Bookingid);
+        var created = response.As<CreatedBooking>();
+        Track(created.Bookingid);
+        await ShouldBeStoredAsync(created.Bookingid, reversed);
     }
 
-    private static string ToXml(Booking booking) =>
+    internal static string ToXml(Booking booking) =>
         new XElement("booking",
             new XElement("firstname", booking.Firstname),
             new XElement("lastname", booking.Lastname),
@@ -168,4 +222,22 @@ public sealed class CreateBookingTests : ApiTestBase
                 new XElement("checkin", booking.Bookingdates.Checkin),
                 new XElement("checkout", booking.Bookingdates.Checkout)),
             new XElement("additionalneeds", booking.Additionalneeds)).ToString();
+
+    internal static Booking FromXml(XElement booking) => new(
+        Firstname: booking.Element("firstname")!.Value,
+        Lastname: booking.Element("lastname")!.Value,
+        Totalprice: decimal.Parse(booking.Element("totalprice")!.Value, CultureInfo.InvariantCulture),
+        Depositpaid: bool.Parse(booking.Element("depositpaid")!.Value),
+        Bookingdates: new BookingDates(
+            booking.Element("bookingdates")!.Element("checkin")!.Value,
+            booking.Element("bookingdates")!.Element("checkout")!.Value),
+        Additionalneeds: booking.Element("additionalneeds")?.Value);
+
+    private static string ToForm(Booking booking)
+    {
+        var form = $"firstname={booking.Firstname}&lastname={booking.Lastname}&totalprice={booking.Totalprice}"
+                 + $"&depositpaid={(booking.Depositpaid ? "true" : "false")}"
+                 + $"&bookingdates%5Bcheckin%5D={booking.Bookingdates.Checkin}&bookingdates%5Bcheckout%5D={booking.Bookingdates.Checkout}";
+        return booking.Additionalneeds is null ? form : form + $"&additionalneeds={Uri.EscapeDataString(booking.Additionalneeds)}";
+    }
 }

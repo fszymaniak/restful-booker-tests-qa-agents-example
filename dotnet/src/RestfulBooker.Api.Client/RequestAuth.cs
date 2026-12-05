@@ -12,6 +12,9 @@ public abstract record RequestAuth
 
     public static RequestAuth Basic(string username, string password) => new BasicAuthorization(username, password);
 
+    /// <summary>Sends an Authorization header exactly as given, e.g. a malformed one.</summary>
+    public static RequestAuth RawHeader(string authorizationValue) => new RawAuthorization(authorizationValue);
+
     internal abstract void Apply(HttpRequestMessage request);
 
     private sealed record NoAuthorization : RequestAuth
@@ -36,5 +39,13 @@ public abstract record RequestAuth
                 "Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Username}:{Password}")));
 
         public override string ToString() => "basic auth";
+    }
+
+    private sealed record RawAuthorization(string Value) : RequestAuth
+    {
+        internal override void Apply(HttpRequestMessage request) =>
+            request.Headers.TryAddWithoutValidation("Authorization", Value);
+
+        public override string ToString() => $"Authorization: {Value}";
     }
 }

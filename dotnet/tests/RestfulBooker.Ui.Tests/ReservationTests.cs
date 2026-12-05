@@ -9,6 +9,8 @@ public sealed class ReservationTests : UiTestBase
 {
     private const int CleaningFee = 25;
     private const int ServiceFee = 15;
+    private const int OneNightLabelIssue = 17;
+    private const int DoubleBookingCrashIssue = 18;
 
     [Test]
     [Category("Smoke")]
@@ -26,6 +28,29 @@ public sealed class ReservationTests : UiTestBase
     }
 
     [Test]
+    [Category("E2E")]
+    [KnownBug(DoubleBookingCrashIssue)]
+    [Description("The backend correctly refuses the second booking (409), but the page crashes with a JavaScript error instead of telling the guest.")]
+    public async Task ReserveRoom_ForDatesAlreadyBooked_IsRefused_ButThePageCrashes()
+    {
+        var (checkIn, checkOut) = TestData.FutureStay(nights: 2);
+        var first = await OpenFirstRoomAsync(checkIn, checkOut);
+        await first.OpenGuestFormAsync();
+        await first.SubmitGuestAsync(Guest.Random());
+        await Expect(first.Confirmation).ToBeVisibleAsync();
+
+        var second = await OpenFirstRoomAsync(checkIn, checkOut);
+        await second.OpenGuestFormAsync();
+        var refusal = await Page.RunAndWaitForResponseAsync(
+            () => second.SubmitGuestAsync(Guest.Random()),
+            r => r.Request.Method == "POST" && r.Url.EndsWith("/ui-api/booking", StringComparison.Ordinal));
+
+        refusal.Status.ShouldBe(409, "the backend refuses overlapping dates; that part is correct");
+        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "This page couldn’t load" })).ToBeVisibleAsync();
+        await Expect(second.Confirmation).Not.ToBeVisibleAsync();
+    }
+
+    [Test]
     public async Task ReserveRoom_WithEmptyGuestForm_ShowsValidationErrors()
     {
         var (checkIn, checkOut) = TestData.FutureStay();
@@ -40,19 +65,40 @@ public sealed class ReservationTests : UiTestBase
         await Expect(reservation.Confirmation).Not.ToBeVisibleAsync();
     }
 
-    [TestCase(1)]
+    [TestCase(2)]
     [TestCase(3)]
     [TestCase(7)]
-    public async Task PriceSummary_IsNightlyRateTimesNightsPlusFees(int nights)
+    public async Task PriceSummary_IsRoomPriceTimesNightsPlusFees(int nights)
     {
-        var (checkIn, checkOut) = TestData.FutureStay(nights);
-        var reservation = await OpenFirstRoomAsync(checkIn, checkOut);
-
-        var nightly = await NightlyRateAsync();
+        var (nightly, reservation) = await OpenFirstRoomWithPriceAsync(nights);
         var expectedTotal = (nightly * nights) + CleaningFee + ServiceFee;
 
         await Expect(reservation.PriceSummary).ToContainTextAsync($"£{nightly} x {nights} nights£{nightly * nights}");
         await Expect(reservation.PriceSummary).ToContainTextAsync($"Total£{expectedTotal}");
+    }
+
+    [Test]
+    [KnownBug(OneNightLabelIssue)]
+    [Description("A one-night stay is summarised as \"1 nights\".")]
+    public async Task PriceSummary_ForOneNight_SaysNights_InsteadOfNight()
+    {
+        var (nightly, reservation) = await OpenFirstRoomWithPriceAsync(nights: 1);
+
+        await Expect(reservation.PriceSummary).ToContainTextAsync($"£{nightly} x 1 nights£{nightly}");
+        await Expect(reservation.PriceSummary).ToContainTextAsync($"Total£{nightly + CleaningFee + ServiceFee}");
+    }
+
+    /// <summary>
+    /// Opens the reservation page of the first room. The expected nightly rate comes from the
+    /// room list on the home page, not from the reservation page under test.
+    /// </summary>
+    private async Task<(int Nightly, ReservationPage Page)> OpenFirstRoomWithPriceAsync(int nights)
+    {
+        var home = await new HomePage(Page).OpenAsync();
+        var roomId = await home.FirstRoomIdAsync();
+        var nightly = await home.NightlyPriceOnCardAsync(roomId);
+        var (checkIn, checkOut) = TestData.FutureStay(nights);
+        return (nightly, await new ReservationPage(Page).OpenAsync(roomId, checkIn, checkOut));
     }
 
     private async Task<ReservationPage> OpenFirstRoomAsync(DateOnly checkIn, DateOnly checkOut)
@@ -60,12 +106,5 @@ public sealed class ReservationTests : UiTestBase
         var home = await new HomePage(Page).OpenAsync();
         var roomId = await home.FirstRoomIdAsync();
         return await new ReservationPage(Page).OpenAsync(roomId, checkIn, checkOut);
-    }
-
-    private async Task<int> NightlyRateAsync()
-    {
-        // "£100" next to "per night" in the booking card.
-        var text = await Page.Locator(".booking-card .fs-2").First.InnerTextAsync();
-        return int.Parse(text.TrimStart('£'), CultureInfo.InvariantCulture);
     }
 }

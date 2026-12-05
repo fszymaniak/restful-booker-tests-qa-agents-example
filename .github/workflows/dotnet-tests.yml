@@ -29,9 +29,10 @@ permissions:
   contents: read
 
 concurrency:
-  # One run per branch at a time: the demos are shared, no need to hammer them.
+  # One run per branch at a time. A new push to a pull request replaces its running
+  # check; runs on main are never cancelled, so every main commit gets a result.
   group: dotnet-tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -56,7 +57,10 @@ jobs:
         with:
           global-json-file: dotnet/global.json
           cache: true
-          cache-dependency-path: dotnet/Directory.Packages.props
+          # Each job restores only its own packages, so each needs its own cache key.
+          cache-dependency-path: |
+            dotnet/Directory.Packages.props
+            dotnet/tests/RestfulBooker.Api.Tests/RestfulBooker.Api.Tests.csproj
 
       - name: Build
         run: dotnet build tests/RestfulBooker.Api.Tests -c Release
@@ -89,7 +93,9 @@ jobs:
         with:
           global-json-file: dotnet/global.json
           cache: true
-          cache-dependency-path: dotnet/Directory.Packages.props
+          cache-dependency-path: |
+            dotnet/Directory.Packages.props
+            dotnet/tests/RestfulBooker.Ui.Tests/RestfulBooker.Ui.Tests.csproj
 
       - name: Build
         run: dotnet build tests/RestfulBooker.Ui.Tests -c Release

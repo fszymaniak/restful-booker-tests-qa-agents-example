@@ -23,19 +23,29 @@ public sealed class GetBookingTests : ApiTestBase
     }
 
     [Test]
-    public async Task GetBooking_AsXml_ReturnsTheStoredBooking()
+    public async Task GetBooking_AsXml_ReturnsEveryField()
     {
         var created = await CreateBookingAsync();
 
         var response = await Api.GetBookingAsync(created.Bookingid, MediaTypes.Xml);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var xml = XDocument.Parse(response.Body).Root!;
-        xml.Name.LocalName.ShouldBe("booking");
-        xml.Element("firstname")!.Value.ShouldBe(created.Booking.Firstname);
-        xml.Element("lastname")!.Value.ShouldBe(created.Booking.Lastname);
-        xml.Element("totalprice")!.Value.ShouldBe(created.Booking.Totalprice!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        xml.Element("bookingdates")!.Element("checkin")!.Value.ShouldBe(created.Booking.Bookingdates.Checkin);
+        var root = XDocument.Parse(response.Body).Root!;
+        root.Name.LocalName.ShouldBe("booking");
+        CreateBookingTests.FromXml(root).ShouldBe(created.Booking);
+    }
+
+    [Test]
+    [KnownBug(Issues.XmlServedAsTextHtml)]
+    public async Task GetBooking_AsXml_IsLabelledTextHtml_InsteadOfXml()
+    {
+        var created = await CreateBookingAsync();
+
+        var response = await Api.GetBookingAsync(created.Bookingid, MediaTypes.Xml);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Body.ShouldStartWith("<?xml");
+        response.MediaType.ShouldBe("text/html");
     }
 
     [Test]

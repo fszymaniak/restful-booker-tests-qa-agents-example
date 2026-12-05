@@ -28,7 +28,7 @@ GitHub only reads workflows from `.github/workflows/` at the repository root, so
 
 ## Known bugs
 
-The API has a number of real defects. Each one is a GitHub issue labelled `known-bug`, and the tests that pin it down carry the `KnownBug` category. See [docs/known-bugs.md](docs/known-bugs.md) for what they are and how the tests treat them.
+Both demos have real defects. Each one is a GitHub issue labelled `known-bug`, and the tests that pin it down carry the `KnownBug` category. See [docs/known-bugs.md](docs/known-bugs.md) for what they are and how the tests treat them.
 
 ## Things to know about the systems under test
 

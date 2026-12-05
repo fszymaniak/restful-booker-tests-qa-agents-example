@@ -39,6 +39,22 @@ public abstract class ApiTestBase
         return created;
     }
 
+    /// <summary>Asserts the stored booking still equals <paramref name="expected"/>, e.g. after a rejected write.</summary>
+    protected static async Task ShouldBeStoredAsync(int bookingId, Booking expected)
+    {
+        var response = await Api.GetBookingAsync(bookingId);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, response.ToString());
+        response.As<Booking>().ShouldBe(expected);
+    }
+
+    /// <summary>Ids of bookings with this last name; tests give every booking a unique one.</summary>
+    protected static async Task<int[]> IdsByLastnameAsync(string lastname)
+    {
+        var response = await Api.GetBookingIdsAsync(new BookingFilter(Lastname: lastname));
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, response.ToString());
+        return [.. response.As<BookingId[]>().Select(b => b.Bookingid)];
+    }
+
     /// <summary>Registers a booking created outside <see cref="CreateBookingAsync"/> for clean-up.</summary>
     protected void Track(int bookingId) => _createdIds.Add(bookingId);
 
@@ -51,9 +67,10 @@ public abstract class ApiTestBase
             {
                 await Api.DeleteBookingAsync(id, BasicAuth);
             }
-            catch (HttpRequestException)
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
             {
-                // Clean-up must never fail a test.
+                // Clean-up must never fail a test (a slow dyno can time out).
+                TestContext.Progress.WriteLine($"Could not delete booking {id}: {e.Message}");
             }
         }
     }

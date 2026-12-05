@@ -22,17 +22,6 @@ public sealed class DeleteBookingTests : ApiTestBase
     }
 
     [Test]
-    public async Task DeleteBooking_WithoutAuth_Returns403AndKeepsBooking()
-    {
-        var created = await CreateBookingAsync();
-
-        var response = await Api.DeleteBookingAsync(created.Bookingid, RequestAuth.None);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await Api.GetBookingAsync(created.Bookingid)).StatusCode.ShouldBe(HttpStatusCode.OK);
-    }
-
-    [Test]
     [KnownBug(Issues.MissingBookingReturns405)]
     public async Task DeleteBooking_Twice_SecondReturns405_InsteadOf404()
     {

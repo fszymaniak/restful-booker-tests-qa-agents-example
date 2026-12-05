@@ -24,7 +24,8 @@ public sealed record BookingId([property: JsonRequired] int Bookingid);
 
 public sealed record Credentials(string Username, string Password);
 
-public sealed record AuthResponse(string? Token, string? Reason);
+/// <summary>POST /auth answers either a token or a reason, never both.</summary>
+public sealed record AuthResponse(string? Token = null, string? Reason = null);
 
 /// <summary>Query filters of GET /booking. Dates use the yyyy-MM-dd format.</summary>
 public sealed record BookingFilter(

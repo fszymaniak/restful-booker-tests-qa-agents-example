@@ -20,7 +20,7 @@ public sealed class PartialUpdateBookingTests : ApiTestBase
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var expected = created.Booking with { Firstname = "Patched", Totalprice = 42 };
         response.As<Booking>().ShouldBe(expected);
-        (await Api.GetBookingAsync(created.Bookingid)).As<Booking>().ShouldBe(expected);
+        await ShouldBeStoredAsync(created.Bookingid, expected);
     }
 
     [Test]
@@ -33,18 +33,38 @@ public sealed class PartialUpdateBookingTests : ApiTestBase
             new { bookingdates = new { checkin = newDates.Checkin, checkout = newDates.Checkout } }, BasicAuth);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        response.As<Booking>().Bookingdates.ShouldBe(newDates);
+        var expected = created.Booking with { Bookingdates = newDates };
+        response.As<Booking>().ShouldBe(expected);
+        await ShouldBeStoredAsync(created.Bookingid, expected);
     }
 
     [Test]
-    public async Task PartialUpdate_WithoutAuth_Returns403AndKeepsBooking()
+    public async Task PartialUpdate_OfEveryOtherField_ChangesThemAndKeepsTheRest()
     {
         var created = await CreateBookingAsync();
 
-        var response = await Api.PartialUpdateBookingAsync(created.Bookingid, new { firstname = "Hacker" }, RequestAuth.None);
+        var response = await Api.PartialUpdateBookingAsync(created.Bookingid,
+            new { lastname = created.Booking.Lastname + "x", depositpaid = !created.Booking.Depositpaid, additionalneeds = "Late checkout" }, BasicAuth);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await Api.GetBookingAsync(created.Bookingid)).As<Booking>().ShouldBe(created.Booking);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var expected = created.Booking with
+        {
+            Lastname = created.Booking.Lastname + "x",
+            Depositpaid = !created.Booking.Depositpaid,
+            Additionalneeds = "Late checkout",
+        };
+        await ShouldBeStoredAsync(created.Bookingid, expected);
+    }
+
+    [Test]
+    public async Task PartialUpdate_WithEmptyBody_KeepsTheBooking()
+    {
+        var created = await CreateBookingAsync();
+
+        var response = await Api.PartialUpdateBookingAsync(created.Bookingid, new { }, BasicAuth);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ShouldBeStoredAsync(created.Bookingid, created.Booking);
     }
 
     [Test]
