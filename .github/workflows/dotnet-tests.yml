@@ -8,13 +8,20 @@ on:
     branches: [main]
     paths:
       - "dotnet/**"
+      - "sut/**"
       - ".github/workflows/dotnet-tests.yml"
   pull_request:
     paths:
       - "dotnet/**"
+      - "sut/**"
       - ".github/workflows/dotnet-tests.yml"
   workflow_dispatch:
     inputs:
+      target:
+        description: "local: pinned containers from sut/ (deterministic). public: the live demos (shows upstream changes and fixes)."
+        type: choice
+        options: [local, public]
+        default: local
       suite:
         description: Which suite to run
         type: choice
@@ -39,6 +46,8 @@ defaults:
     working-directory: dotnet
 
 env:
+  # Pushes and pull requests always test the local containers; only a manual run can pick the public demos.
+  TARGET: ${{ inputs.target || 'local' }}
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
@@ -62,6 +71,16 @@ jobs:
             dotnet/Directory.Packages.props
             dotnet/tests/RestfulBooker.Api.Tests/RestfulBooker.Api.Tests.csproj
 
+      - name: Show target
+        run: echo "Systems under test - **$TARGET** (local = pinned containers from sut/, public = live demos)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Start restful-booker (local target)
+        if: env.TARGET == 'local'
+        working-directory: .
+        run: |
+          docker compose -f sut/docker-compose.yml up -d --wait restful-booker
+          echo "RESTFUL_BOOKER_API_URL=http://localhost:3001" >> "$GITHUB_ENV"
+
       - name: Build
         run: dotnet build tests/RestfulBooker.Api.Tests -c Release
 
@@ -72,6 +91,11 @@ jobs:
           --logger GitHubActions
           --logger "trx;LogFileName=api-tests.trx"
           --results-directory TestResults
+
+      - name: Container logs
+        if: ${{ failure() && env.TARGET == 'local' }}
+        working-directory: .
+        run: docker compose -f sut/docker-compose.yml logs --no-color --tail 200
 
       - name: Upload test results
         if: ${{ !cancelled() }}
@@ -97,6 +121,16 @@ jobs:
             dotnet/Directory.Packages.props
             dotnet/tests/RestfulBooker.Ui.Tests/RestfulBooker.Ui.Tests.csproj
 
+      - name: Show target
+        run: echo "Systems under test - **$TARGET** (local = pinned containers from sut/, public = live demos)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Start restful-booker-platform (local target)
+        if: env.TARGET == 'local'
+        working-directory: .
+        run: |
+          docker compose -f sut/docker-compose.yml up -d --wait rbp-assets
+          echo "RESTFUL_BOOKER_UI_URL=http://localhost:8080" >> "$GITHUB_ENV"
+
       - name: Build
         run: dotnet build tests/RestfulBooker.Ui.Tests -c Release
 
@@ -110,6 +144,11 @@ jobs:
           --logger GitHubActions
           --logger "trx;LogFileName=ui-tests.trx"
           --results-directory TestResults
+
+      - name: Container logs
+        if: ${{ failure() && env.TARGET == 'local' }}
+        working-directory: .
+        run: docker compose -f sut/docker-compose.yml logs --no-color --tail 200
 
       - name: Upload test results
         if: ${{ !cancelled() }}

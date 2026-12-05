@@ -27,6 +27,13 @@ pwsh tests/RestfulBooker.Ui.Tests/bin/Debug/net10.0/playwright.ps1 install chrom
 dotnet test
 ```
 
+By default the tests use the public demos. To test the local containers instead (recommended; this is what CI does):
+
+```bash
+docker compose -f ../sut/docker-compose.yml up -d --wait
+RESTFUL_BOOKER_API_URL=http://localhost:3001 RESTFUL_BOOKER_UI_URL=http://localhost:8080 dotnet test
+```
+
 Run one suite or a slice of it:
 
 ```bash
@@ -75,4 +82,4 @@ All settings have public defaults and can be overridden with environment variabl
 
 ## CI
 
-[`.github/workflows/dotnet-tests.yml`](../.github/workflows/dotnet-tests.yml) runs on pushes and pull requests that touch `dotnet/`, and on demand. On demand you can pick the suite (all / api / ui) and pass a test filter. Each job publishes a test summary on the run page and uploads TRX results; the UI job also uploads Playwright traces of failed tests.
+[`.github/workflows/dotnet-tests.yml`](../.github/workflows/dotnet-tests.yml) runs on pushes and pull requests that touch `dotnet/` or `sut/`, and on demand. Pushes and pull requests test the local containers from `sut/`. On demand you can pick the target (local / public), the suite (all / api / ui) and a test filter; run it with `target: public` to find out whether upstream fixed a known bug. If a local run fails, the job prints the container logs. Each job publishes a test summary on the run page and uploads TRX results; the UI job also uploads Playwright traces of failed tests.
