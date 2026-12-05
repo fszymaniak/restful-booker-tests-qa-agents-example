@@ -1,5 +1,6 @@
 using System.Net;
 using RestfulBooker.Api.Client;
+using RestfulBooker.Tests.Common.Mutation;
 
 [assembly: Parallelizable(ParallelScope.Fixtures)]
 [assembly: LevelOfParallelism(4)]
@@ -15,7 +16,13 @@ public sealed class ApiSetUp
     [OneTimeSetUp]
     public async Task WakeUpApi()
     {
-        Client = new RestfulBookerClient(TestSettings.ApiBaseUrl);
+        var mutant = Mutants.ActiveFor("api");
+        if (mutant is not null)
+        {
+            TestContext.Progress.WriteLine($"MUTANT ACTIVE: {mutant}");
+        }
+
+        Client = new RestfulBookerClient(TestSettings.ApiBaseUrl, mutant is null ? null : new MutationHandler(mutant));
 
         // A sleeping Heroku app can need a few attempts before it answers.
         for (var attempt = 1; ; attempt++)
