@@ -13,7 +13,7 @@ public sealed partial class HomePage(IPage page)
 
     public async Task<HomePage> OpenAsync()
     {
-        await page.GotoAsync("/");
+        await page.GotoAsync(string.Empty);
         return this;
     }
 
@@ -23,6 +23,14 @@ public sealed partial class HomePage(IPage page)
         var href = await RoomCards.First.GetByRole(AriaRole.Link, new() { Name = "Book now" }).GetAttributeAsync("href")
             ?? throw new InvalidOperationException("The first room has no booking link.");
         return int.Parse(RoomIdPattern().Match(href).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Nightly price shown on the room's card in the public room list, e.g. 100 for "£100 per night".</summary>
+    public async Task<int> NightlyPriceOnCardAsync(int roomId)
+    {
+        var card = RoomCards.Filter(new() { Has = page.Locator($"a[href^='/reservation/{roomId}?']") });
+        var text = await card.Locator(".card-footer .fw-bold").First.InnerTextAsync();
+        return int.Parse(PricePattern().Match(text).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public async Task SendMessageAsync(ContactMessage message)
@@ -40,6 +48,9 @@ public sealed partial class HomePage(IPage page)
 
     [GeneratedRegex(@"/reservation/(\d+)")]
     private static partial Regex RoomIdPattern();
+
+    [GeneratedRegex(@"£(\d+)")]
+    private static partial Regex PricePattern();
 }
 
 public sealed record ContactMessage(string Name, string Email, string Phone, string Subject, string Body)

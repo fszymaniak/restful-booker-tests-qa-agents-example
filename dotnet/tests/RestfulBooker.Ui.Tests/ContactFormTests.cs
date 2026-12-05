@@ -67,5 +67,9 @@ public sealed class ContactFormTests : UiTestBase
         var inbox = await new AdminMessagesPage(Page).OpenAsync();
 
         await Expect(inbox.MessageFrom(message.Name)).ToContainTextAsync(message.Subject);
+
+        // Leave the shared inbox as we found it.
+        await inbox.DeleteMessageFromAsync(message.Name);
+        await Expect(inbox.MessageFrom(message.Name)).ToHaveCountAsync(0);
     }
 }

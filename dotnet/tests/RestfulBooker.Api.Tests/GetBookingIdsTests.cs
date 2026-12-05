@@ -70,10 +70,13 @@ public sealed class GetBookingIdsTests : ApiTestBase
     public async Task GetBookingIds_ByCheckinEqualToBookingCheckin_ExcludesBooking_InsteadOfIncluding()
     {
         var created = await CreateBookingAsync();
+        var checkIn = BookingBuilder.ParseDate(created.Booking.Bookingdates.Checkin);
 
-        var ids = await IdsAsync(new BookingFilter(Lastname: created.Booking.Lastname, Checkin: created.Booking.Bookingdates.Checkin));
+        var dayBefore = await IdsAsync(new BookingFilter(Lastname: created.Booking.Lastname, Checkin: BookingBuilder.Date(checkIn.AddDays(-1))));
+        var sameDay = await IdsAsync(new BookingFilter(Lastname: created.Booking.Lastname, Checkin: created.Booking.Bookingdates.Checkin));
 
-        ids.ShouldNotContain(created.Bookingid);
+        dayBefore.ShouldBe([created.Bookingid], "control: the filter does find the booking");
+        sameDay.ShouldBeEmpty();
     }
 
     [Test]
@@ -89,27 +92,16 @@ public sealed class GetBookingIdsTests : ApiTestBase
     [Test]
     [KnownBug(Issues.CheckoutFilterIsInverted)]
     [Description("Docs: checkout filter returns bookings with checkout >= the date. The API applies <= instead.")]
-    public async Task GetBookingIds_ByCheckoutBeforeBookingCheckout_ExcludesBooking_InsteadOfIncluding()
+    public async Task GetBookingIds_ByCheckout_AppliesLessOrEqual_InsteadOfGreaterOrEqual()
     {
         var created = await CreateBookingAsync();
         var checkOut = BookingBuilder.ParseDate(created.Booking.Bookingdates.Checkout);
 
-        var ids = await IdsAsync(new BookingFilter(Lastname: created.Booking.Lastname, Checkout: BookingBuilder.Date(checkOut.AddDays(-1))));
+        var dayBefore = await IdsAsync(new BookingFilter(Lastname: created.Booking.Lastname, Checkout: BookingBuilder.Date(checkOut.AddDays(-1))));
+        var dayAfter = await IdsAsync(new BookingFilter(Lastname: created.Booking.Lastname, Checkout: BookingBuilder.Date(checkOut.AddDays(1))));
 
-        ids.ShouldNotContain(created.Bookingid);
-    }
-
-    [Test]
-    [KnownBug(Issues.CheckoutFilterIsInverted)]
-    [Description("Docs: checkout filter returns bookings with checkout >= the date. The API applies <= instead.")]
-    public async Task GetBookingIds_ByCheckoutAfterBookingCheckout_IncludesBooking_InsteadOfExcluding()
-    {
-        var created = await CreateBookingAsync();
-        var checkOut = BookingBuilder.ParseDate(created.Booking.Bookingdates.Checkout);
-
-        var ids = await IdsAsync(new BookingFilter(Lastname: created.Booking.Lastname, Checkout: BookingBuilder.Date(checkOut.AddDays(1))));
-
-        ids.ShouldContain(created.Bookingid);
+        dayBefore.ShouldBeEmpty("documented >= would include it");
+        dayAfter.ShouldBe([created.Bookingid], "documented >= would exclude it");
     }
 
     [Test]
@@ -119,6 +111,42 @@ public sealed class GetBookingIdsTests : ApiTestBase
         var response = await Api.GetBookingIdsAsync(new BookingFilter(Checkin: "not-a-date"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        response.Body.ShouldBe("Internal Server Error");
+    }
+
+    [Test]
+    public async Task GetBookingIds_ByFirstnameOnly_IncludesBooking()
+    {
+        var created = await CreateBookingAsync(BookingBuilder.Valid() with { Firstname = TestData.UniqueTag() });
+
+        var ids = await IdsAsync(new BookingFilter(Firstname: created.Booking.Firstname));
+
+        ids.ShouldBe([created.Bookingid]);
+    }
+
+    [Test]
+    public async Task GetBookingIds_ByCheckinAndCheckoutTogether_IncludesBookingInsideTheRange()
+    {
+        var created = await CreateBookingAsync();
+        var checkIn = BookingBuilder.ParseDate(created.Booking.Bookingdates.Checkin);
+        var checkOut = BookingBuilder.ParseDate(created.Booking.Bookingdates.Checkout);
+
+        // Checkout uses the date itself: it is the one value both the documented (>=) and the actual (<=) rule include.
+        var ids = await IdsAsync(new BookingFilter(Lastname: created.Booking.Lastname,
+            Checkin: BookingBuilder.Date(checkIn.AddDays(-1)), Checkout: BookingBuilder.Date(checkOut)));
+
+        ids.ShouldBe([created.Bookingid]);
+    }
+
+    [Test]
+    public async Task GetBookingIds_AfterDelete_NoLongerListsBooking()
+    {
+        var created = await CreateBookingAsync();
+        (await Api.DeleteBookingAsync(created.Bookingid, BasicAuth)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var ids = await IdsAsync(new BookingFilter(Lastname: created.Booking.Lastname));
+
+        ids.ShouldBeEmpty();
     }
 
     private static async Task<int[]> IdsAsync(BookingFilter filter)

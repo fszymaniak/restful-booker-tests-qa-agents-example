@@ -48,6 +48,7 @@ dotnet test tests/RestfulBooker.Ui.Tests -- Playwright.LaunchOptions.Headless=fa
 | Category | Meaning |
 |---|---|
 | `Api` / `Ui` | which suite |
+| `Unit` | no network; checks the test infrastructure itself (e.g. that JSON reads really are strict) |
 | `Smoke` | small, fast set covering the main happy paths |
 | `E2E` | crosses features (e.g. a contact message checked in the admin inbox) |
 | `KnownBug` | pins a known defect; see [../docs/known-bugs.md](../docs/known-bugs.md) |
@@ -65,9 +66,10 @@ All settings have public defaults and can be overridden with environment variabl
 
 ## Design notes
 
-- **Contract checks for free.** Responses are read with strict JSON options (`UnmappedMemberHandling.Disallow` and required members), so a new, renamed or missing field fails the test that reads it.
+- **Contract checks for free.** Responses are read with strict JSON options: case-sensitive names, no numbers in strings, no unknown or missing fields, no nulls in non-nullable fields. A drifted response fails the test that reads it; `ContractStrictnessTests` proves each of these rules.
+- **No side effects on refusal.** Every rejected write (403, 400) is followed by a read that shows the booking is unchanged; `WriteAuthorizationTests` covers PUT, PATCH and DELETE against seven kinds of bad authentication.
 - **Raw access where it matters.** The client returns status and body for every call, and has `SendRawAsync` for XML, URL-encoded and malformed payloads; several endpoints answer with plain text instead of JSON.
-- **Isolation on shared data.** Bookings get a unique last name (`Qa` + 8 hex chars), so filter tests only ever see their own booking. Created bookings are deleted after each test.
+- **Isolation on shared data.** Bookings and admin rooms get a unique name (`Qa` + 8 hex chars), so tests only ever see their own data. Created bookings, rooms and inbox messages are deleted after the test; clean-up never fails or masks a test.
 - **Parallel but polite.** API fixtures run 4 at a time, UI fixtures 2 at a time.
 - **Failure evidence.** UI tests record a Playwright trace and keep it only when the test fails; CI uploads it as an artifact.
 

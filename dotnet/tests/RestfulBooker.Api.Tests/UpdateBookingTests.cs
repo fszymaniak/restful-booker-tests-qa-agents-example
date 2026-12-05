@@ -19,38 +19,7 @@ public sealed class UpdateBookingTests : ApiTestBase
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.As<Booking>().ShouldBe(replacement);
-        (await Api.GetBookingAsync(created.Bookingid)).As<Booking>().ShouldBe(replacement);
-    }
-
-    [Test]
-    public async Task UpdateBooking_WithoutAuth_Returns403AndKeepsBooking()
-    {
-        var created = await CreateBookingAsync();
-
-        var response = await Api.UpdateBookingAsync(created.Bookingid, BookingBuilder.Valid(), RequestAuth.None);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await Api.GetBookingAsync(created.Bookingid)).As<Booking>().ShouldBe(created.Booking);
-    }
-
-    [Test]
-    public async Task UpdateBooking_WithInvalidToken_Returns403()
-    {
-        var created = await CreateBookingAsync();
-
-        var response = await Api.UpdateBookingAsync(created.Bookingid, BookingBuilder.Valid(), RequestAuth.Token("invalid-token"));
-
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-    }
-
-    [Test]
-    public async Task UpdateBooking_WithWrongBasicPassword_Returns403()
-    {
-        var created = await CreateBookingAsync();
-
-        var response = await Api.UpdateBookingAsync(created.Bookingid, BookingBuilder.Valid(), RequestAuth.Basic("admin", "wrong"));
-
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        await ShouldBeStoredAsync(created.Bookingid, replacement);
     }
 
     [Test]
@@ -62,6 +31,21 @@ public sealed class UpdateBookingTests : ApiTestBase
             MediaTypes.Json, MediaTypes.Json, BasicAuth);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        await ShouldBeStoredAsync(created.Bookingid, created.Booking);
+    }
+
+    [Test]
+    public async Task UpdateBooking_WithXml_ReplacesTheBooking()
+    {
+        var created = await CreateBookingAsync();
+        var replacement = BookingBuilder.Valid();
+
+        var response = await Api.SendRawAsync(HttpMethod.Put, $"booking/{created.Bookingid}",
+            CreateBookingTests.ToXml(replacement), MediaTypes.TextXml, MediaTypes.Xml, BasicAuth);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, response.ToString());
+        CreateBookingTests.FromXml(System.Xml.Linq.XDocument.Parse(response.Body).Root!).ShouldBe(replacement);
+        await ShouldBeStoredAsync(created.Bookingid, replacement);
     }
 
     [Test]

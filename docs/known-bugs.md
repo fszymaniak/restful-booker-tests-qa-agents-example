@@ -1,12 +1,12 @@
 # Known bugs of the systems under test
 
-Defects found in [restful-booker](https://restful-booker.herokuapp.com/apidoc/index.html) while writing these suites. Each was reproduced against the live service on 2026-12-05.
+Defects found in [restful-booker](https://restful-booker.herokuapp.com/apidoc/index.html) (API) and [restful-booker-platform](https://automationintesting.online) (UI) while writing these suites. Each was reproduced against the live services (#1–#12 on 2026-12-05, #5 re-diagnosed and #14–#18 found in the follow-up review).
 
-They are tracked as GitHub issues with the `known-bug` label. These are bugs in a third-party demo that this repository cannot fix; the issues exist to document them and to link them to the tests.
+They are tracked as GitHub issues with the `known-bug` label. These are bugs in third-party demos that this repository cannot fix; the issues exist to document them and to link them to the tests.
 
 ## How the tests treat them
 
-A test for a known bug asserts the **current, wrong** behaviour and carries the `KnownBug` category plus a link to its issue. It stays green while the bug exists and turns **red when the bug is fixed**. A red KnownBug test therefore means: close the issue and rewrite the test to expect the correct behaviour.
+A test for a known bug asserts the **current, wrong** behaviour and carries the `KnownBug` category plus a link to its issue. Where it makes sense, the same test also checks the part that works (a control), so the pin cannot pass for the wrong reason. It stays green while the bug exists and turns **red when the bug is fixed**. A red KnownBug test therefore means: close the issue and rewrite the test to expect the correct behaviour.
 
 Run or skip them with a test filter, e.g. `dotnet test --filter TestCategory!=KnownBug`.
 
@@ -14,24 +14,31 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 ## List
 
-| # | Endpoint | Bug | Expected | Actual |
-|---|---|---|---|---|
-| [1](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/1) | `GET /booking` | GET /booking?checkin= leaves out bookings that check in on that date | The booking is in the list (checkin >= 2031-03-10). | `[]` — the filter behaves like `>` instead of `>=`. |
-| [2](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/2) | `GET /booking` | GET /booking?checkout= applies <= instead of the documented >= | Step 2 returns the booking, step 3 does not. | Step 2 returns `[]`, step 3 returns the booking: the comparison is inverted. |
-| [3](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/3) | `GET /booking` | GET /booking with an invalid date filter returns 500 | `400 Bad Request` (client error). | `500 Internal Server Error`. |
-| [4](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/4) | `POST /booking` | POST /booking with missing required fields returns 500 | `400 Bad Request` naming the missing fields. | `500 Internal Server Error`. |
-| [5](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/5) | `POST /booking` | POST /booking with application/x-www-form-urlencoded fails with "formurlencoded is not a function" | `200 OK` with the created booking, URL-encoded. | `200 OK` with body `formurlencoded is not a function`; nothing usable is returned. |
-| [6](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/6) | `POST /booking` | totalprice with decimals is silently truncated | `10.75` is stored, or the request is rejected if only integers are allowed. | `10` is stored and returned, without any warning. |
-| [7](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/7) | `POST /booking` | Non-numeric totalprice is accepted and stored as null | `400 Bad Request`. | `200 OK`; the booking is created with `"totalprice": null`. |
-| [8](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/8) | `POST /booking` | Invalid booking date is accepted and stored as "0NaN-aN-aN" | `400 Bad Request`. | `200 OK`; the stored checkin is `"0NaN-aN-aN"`. |
-| [9](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/9) | `POST /booking` | A booking whose checkout is before its checkin is accepted | `400 Bad Request`. | `200 OK`; the booking is stored. |
-| [10](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/10) | `PUT/PATCH/DELETE /booking/:id` | PUT, PATCH and DELETE on a booking that does not exist return 405 instead of 404 | `404 Not Found`, consistent with GET. | `405 Method Not Allowed` — which wrongly says the method is not supported. |
-| [11](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/11) | `POST /auth` | POST /auth with bad credentials returns 200 OK | `401 Unauthorized`. | `200 OK` with `{"reason":"Bad credentials"}`; clients must parse the body to detect a failed login. |
-| [12](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/12) | `POST /booking` | POST /booking with Content-Type "text/xml; charset=utf-8" returns 500 | Both create the booking: the charset parameter is standard and many HTTP clients add it by default. | The first returns `200`, the second `500 Internal Server Error`. |
+| # | System | Where | Bug |
+|---|---|---|---|
+| [1](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/1) | restful-booker API | `GET /booking` | GET /booking?checkin= leaves out bookings that check in on that date |
+| [2](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/2) | restful-booker API | `GET /booking` | GET /booking?checkout= applies <= instead of the documented >= |
+| [3](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/3) | restful-booker API | `GET /booking` | GET /booking with an invalid date filter returns 500 |
+| [4](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/4) | restful-booker API | `POST /booking` | POST /booking with missing required fields returns 500 |
+| [5](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/5) | restful-booker API | `POST /booking` | POST /booking with Accept: application/x-www-form-urlencoded answers "formurlencoded is not a function", yet stores the booking |
+| [6](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/6) | restful-booker API | `POST /booking` | totalprice with decimals is silently truncated |
+| [7](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/7) | restful-booker API | `POST /booking` | Non-numeric totalprice is accepted and stored as null |
+| [8](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/8) | restful-booker API | `POST /booking` | Invalid booking date is accepted and stored as "0NaN-aN-aN" |
+| [9](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/9) | restful-booker API | `POST /booking` | A booking whose checkout is before its checkin is accepted |
+| [10](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/10) | restful-booker API | `PUT/PATCH/DELETE /booking/:id` | PUT, PATCH and DELETE on a booking that does not exist return 405 instead of 404 |
+| [11](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/11) | restful-booker API | `POST /auth` | POST /auth with bad credentials returns 200 OK |
+| [12](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/12) | restful-booker API | `POST /booking` | POST /booking with Content-Type "text/xml; charset=utf-8" returns 500 |
+| [14](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/14) | restful-booker API | `POST /booking` | POST /booking with an unsupported Accept answers 418 I'm a Teapot, yet stores the booking |
+| [15](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/15) | restful-booker API | `GET/POST /booking (XML)` | XML responses are sent with Content-Type text/html |
+| [16](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/16) | restful-booker API | `POST /booking (XML)` | depositpaid=false sent as XML is stored as true |
+| [17](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/17) | restful-booker-platform UI | `/reservation/{id} price summary` | Price summary for a one-night stay reads "1 nights" |
+| [18](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/18) | restful-booker-platform UI | `/reservation/{id} booking form` | Booking dates that are already taken crashes the reservation page |
 
 ## Details
 
 ### 1. GET /booking?checkin= leaves out bookings that check in on that date
+
+**System:** restful-booker API, `GET /booking`
 
 **Documentation:** `checkin` — "Return bookings that have a checkin date greater than or equal to the set checkin date."
 
@@ -48,6 +55,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 ### 2. GET /booking?checkout= applies <= instead of the documented >=
 
+**System:** restful-booker API, `GET /booking`
+
 **Documentation:** `checkout` — "Return bookings that have a checkout date greater than or equal to the set checkout date."
 
 **Steps:**
@@ -60,9 +69,11 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 **Actual:** Step 2 returns `[]`, step 3 returns the booking: the comparison is inverted.
 
-**Tests (.NET):** `GetBookingIdsTests.GetBookingIds_ByCheckoutBeforeBookingCheckout_ExcludesBooking_InsteadOfIncluding, GetBookingIdsTests.GetBookingIds_ByCheckoutAfterBookingCheckout_IncludesBooking_InsteadOfExcluding`
+**Tests (.NET):** `GetBookingIdsTests.GetBookingIds_ByCheckout_AppliesLessOrEqual_InsteadOfGreaterOrEqual`
 
 ### 3. GET /booking with an invalid date filter returns 500
+
+**System:** restful-booker API, `GET /booking`
 
 **Documentation:** "Format must be CCYY-MM-DD" — no error response is documented.
 
@@ -78,6 +89,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 ### 4. POST /booking with missing required fields returns 500
 
+**System:** restful-booker API, `POST /booking`
+
 **Documentation:** firstname, lastname, totalprice, depositpaid and bookingdates are required body fields.
 
 **Steps:**
@@ -90,21 +103,26 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithOnlyFirstname_Returns500_InsteadOf400, CreateBooking_WithEmptyObject_Returns500_InsteadOf400, CreateBooking_WithoutBookingDates_Returns500_InsteadOf400`
 
-### 5. POST /booking with application/x-www-form-urlencoded fails with "formurlencoded is not a function"
+### 5. POST /booking with Accept: application/x-www-form-urlencoded answers "formurlencoded is not a function", yet stores the booking
 
-**Documentation:** The "URLencoded example usage" of CreateBooking documents this content type as supported.
+**System:** restful-booker API, `POST /booking`
+
+**Documentation:** The "URL Response" example of CreateBooking documents URL-encoded responses.
 
 **Steps:**
 
-`POST /booking` with `Content-Type` and `Accept` set to `application/x-www-form-urlencoded` and the documented example body.
+1. `POST /booking` with a valid body (JSON or form-urlencoded) and `Accept: application/x-www-form-urlencoded`.
+2. `GET /booking?lastname=<that lastname>`
 
-**Expected:** `200 OK` with the created booking, URL-encoded.
+**Expected:** Step 1 returns `200 OK` with the created booking, URL-encoded.
 
-**Actual:** `200 OK` with body `formurlencoded is not a function`; nothing usable is returned.
+**Actual:** Step 1 returns `200 OK` with the plain-text body `formurlencoded is not a function`; step 2 shows the booking WAS stored. The client is told nothing usable about a write that happened. (A form-urlencoded request body with `Accept: application/json` works.)
 
-**Tests (.NET):** `CreateBookingTests.CreateBooking_WithFormUrlEncoded_Returns200WithServerError_InsteadOfCreating`
+**Tests (.NET):** `CreateBookingTests.CreateBooking_WithFormUrlEncodedAccept_ReturnsErrorText_ButStoresTheBooking`
 
 ### 6. totalprice with decimals is silently truncated
+
+**System:** restful-booker API, `POST /booking`
 
 **Documentation:** `totalprice` is documented as `Number`.
 
@@ -120,6 +138,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 ### 7. Non-numeric totalprice is accepted and stored as null
 
+**System:** restful-booker API, `POST /booking`
+
 **Documentation:** `totalprice` is documented as `Number`.
 
 **Steps:**
@@ -133,6 +153,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithNonNumericPrice_StoresNull_InsteadOfRejecting`
 
 ### 8. Invalid booking date is accepted and stored as "0NaN-aN-aN"
+
+**System:** restful-booker API, `POST /booking`
 
 **Documentation:** `bookingdates.checkin` / `checkout` are documented as `Date`.
 
@@ -148,6 +170,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 ### 9. A booking whose checkout is before its checkin is accepted
 
+**System:** restful-booker API, `POST /booking`
+
 **Documentation:** Not stated; a stay that ends before it starts is not a valid booking.
 
 **Steps:**
@@ -158,9 +182,11 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 **Actual:** `200 OK`; the booking is stored.
 
-**Tests (.NET):** `CreateBookingTests.CreateBooking_WithCheckoutBeforeCheckin_IsAccepted_InsteadOfRejected`
+**Tests (.NET):** `CreateBookingTests.CreateBooking_WithCheckoutBeforeCheckin_IsStoredAsSent_InsteadOfRejected`
 
 ### 10. PUT, PATCH and DELETE on a booking that does not exist return 405 instead of 404
+
+**System:** restful-booker API, `PUT/PATCH/DELETE /booking/:id`
 
 **Documentation:** No error response is documented; GET of the same id returns 404.
 
@@ -176,6 +202,8 @@ With valid auth: `PUT /booking/2147483647`, `PATCH /booking/2147483647`, or `DEL
 
 ### 11. POST /auth with bad credentials returns 200 OK
 
+**System:** restful-booker API, `POST /auth`
+
 **Documentation:** Only the success response is documented.
 
 **Steps:**
@@ -190,6 +218,8 @@ With valid auth: `PUT /booking/2147483647`, `PATCH /booking/2147483647`, or `DEL
 
 ### 12. POST /booking with Content-Type "text/xml; charset=utf-8" returns 500
 
+**System:** restful-booker API, `POST /booking`
+
 **Documentation:** CreateBooking documents XML bodies with `Content-Type: text/xml`.
 
 **Steps:**
@@ -201,3 +231,85 @@ Send the documented XML example body twice: once with `Content-Type: text/xml`, 
 **Actual:** The first returns `200`, the second `500 Internal Server Error`.
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithXmlAndCharsetParameter_Returns500_InsteadOfCreating`
+
+### 14. POST /booking with an unsupported Accept answers 418 I'm a Teapot, yet stores the booking
+
+**System:** restful-booker API, `POST /booking`
+
+**Documentation:** Supported response formats are JSON, XML and URL-encoded; nothing is documented for other Accept values.
+
+**Steps:**
+
+1. `POST /booking` with a valid JSON body and `Accept: text/plain`.
+2. `GET /booking?lastname=<that lastname>`
+
+**Expected:** Either `406 Not Acceptable` with nothing stored, or the booking created and returned in a supported format.
+
+**Actual:** Step 1 returns `418 I'm a Teapot`; step 2 shows the booking WAS stored. The client sees an error for a write that happened, and a retry creates a duplicate.
+
+**Tests (.NET):** `CreateBookingTests.CreateBooking_WithUnsupportedAccept_Returns418_ButStoresTheBooking`
+
+### 15. XML responses are sent with Content-Type text/html
+
+**System:** restful-booker API, `GET/POST /booking (XML)`
+
+**Documentation:** With `Accept: application/xml` the documented response is an XML document.
+
+**Steps:**
+
+`GET /booking/<id>` with `Accept: application/xml` (the same happens for `POST /booking`).
+
+**Expected:** `Content-Type: application/xml` (or `text/xml`).
+
+**Actual:** The body is XML, but `Content-Type: text/html; charset=utf-8`. Clients that pick a parser by content type treat it as HTML.
+
+**Tests (.NET):** `GetBookingTests.GetBooking_AsXml_IsLabelledTextHtml_InsteadOfXml`
+
+### 16. depositpaid=false sent as XML is stored as true
+
+**System:** restful-booker API, `POST /booking (XML)`
+
+**Documentation:** `depositpaid` is a Boolean; CreateBooking documents XML request bodies.
+
+**Steps:**
+
+`POST /booking` with `Content-Type: text/xml` and `<depositpaid>false</depositpaid>` (also `0`).
+
+**Expected:** The booking is stored with `"depositpaid": false`, as it is when the same booking is sent as JSON.
+
+**Actual:** It is stored with `"depositpaid": true`. Every XML value becomes true.
+
+**Tests (.NET):** `CreateBookingTests.CreateBooking_WithXmlDepositPaidFalse_StoresTrue_InsteadOfFalse`
+
+### 17. Price summary for a one-night stay reads "1 nights"
+
+**System:** restful-booker-platform UI, `/reservation/{id} price summary`
+
+**Documentation:** Not documented; plain English grammar.
+
+**Steps:**
+
+Open `https://automationintesting.online/reservation/1?checkin=<d>&checkout=<d+1>`.
+
+**Expected:** "£100 x 1 night".
+
+**Actual:** "£100 x 1 nights".
+
+**Tests (.NET):** `ReservationTests.PriceSummary_ForOneNight_SaysNights_InsteadOfNight (UI)`
+
+### 18. Booking dates that are already taken crashes the reservation page
+
+**System:** restful-booker-platform UI, `/reservation/{id} booking form`
+
+**Documentation:** Not documented; a refused booking should be explained to the guest.
+
+**Steps:**
+
+1. Book a room for some dates through the reservation page.
+2. Book the same room for the same dates again.
+
+**Expected:** The guest sees a message that the dates are not available.
+
+**Actual:** The backend correctly answers `409 {"error":"Failed to create booking"}`, but the page throws `Cannot read properties of undefined (reading 'length')` and shows "This page couldn't load".
+
+**Tests (.NET):** `ReservationTests.ReserveRoom_ForDatesAlreadyBooked_IsRefused_ButThePageCrashes (UI)`

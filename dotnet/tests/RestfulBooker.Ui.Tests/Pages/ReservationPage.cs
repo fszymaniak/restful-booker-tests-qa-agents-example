@@ -15,7 +15,7 @@ public sealed class ReservationPage(IPage page)
 
     public async Task<ReservationPage> OpenAsync(int roomId, DateOnly checkIn, DateOnly checkOut)
     {
-        await page.GotoAsync($"/reservation/{roomId}?checkin={Iso(checkIn)}&checkout={Iso(checkOut)}");
+        await page.GotoAsync($"reservation/{roomId}?checkin={Iso(checkIn)}&checkout={Iso(checkOut)}");
         return this;
     }
 

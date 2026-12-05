@@ -1,3 +1,4 @@
+using System.Globalization;
 using RestfulBooker.Ui.Tests.Infrastructure;
 using RestfulBooker.Ui.Tests.Pages;
 
@@ -35,20 +36,23 @@ public sealed class AdminTests : UiTestBase
         var rooms = await new AdminLoginPage(Page).LoginAsAdminAsync();
         var room = Room.Random();
 
-        await rooms.CreateRoomAsync(room);
         try
         {
-            var row = rooms.Room(room.Name);
-            await Expect(row).ToBeVisibleAsync();
-            await Expect(row).ToContainTextAsync(room.Type);
-            await Expect(row).ToContainTextAsync(room.Price.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            await Expect(row).ToContainTextAsync(string.Join(", ", room.Features));
+            await rooms.CreateRoomAsync(room);
+
+            await Expect(rooms.Room(room.Name)).ToHaveCountAsync(1);
+            await Expect(rooms.TypeCell(room.Name)).ToHaveTextAsync(room.Type);
+            await Expect(rooms.AccessibleCell(room.Name)).ToHaveTextAsync(room.Accessible ? "true" : "false");
+            await Expect(rooms.PriceCell(room.Name)).ToHaveTextAsync(room.Price.ToString(CultureInfo.InvariantCulture));
+            await Expect(rooms.DetailsCell(room.Name)).ToHaveTextAsync(string.Join(", ", room.Features));
+
+            await rooms.DeleteRoomAsync(room.Name);
+
+            await Expect(rooms.Room(room.Name)).ToHaveCountAsync(0);
         }
         finally
         {
-            await rooms.DeleteRoomAsync(room.Name);
+            await rooms.TryDeleteRoomAsync(room.Name);
         }
-
-        await Expect(rooms.Room(room.Name)).ToHaveCountAsync(0);
     }
 }

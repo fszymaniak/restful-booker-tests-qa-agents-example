@@ -6,7 +6,7 @@ public sealed class AdminLoginPage(IPage page)
 
     public async Task<AdminLoginPage> OpenAsync()
     {
-        await page.GotoAsync("/admin");
+        await page.GotoAsync("admin");
         return this;
     }
 
@@ -30,7 +30,16 @@ public sealed class AdminRoomsPage(IPage page)
 {
     public ILocator Rooms => page.GetByTestId("roomlisting");
 
-    public ILocator Room(string roomName) => Rooms.Filter(new() { Has = page.Locator($"#roomName{roomName}") });
+    public ILocator Room(string roomName) => Rooms.Filter(new() { Has = page.Locator($"[id='roomName{roomName}']") });
+
+    /// <summary>The price cell of a room row; its id is "roomPrice" + the price.</summary>
+    public ILocator PriceCell(string roomName) => Room(roomName).Locator("[id^='roomPrice']");
+
+    public ILocator AccessibleCell(string roomName) => Room(roomName).Locator("[id^='accessible']");
+
+    public ILocator TypeCell(string roomName) => Room(roomName).Locator("[id^='type']");
+
+    public ILocator DetailsCell(string roomName) => Room(roomName).Locator("[id^='details']");
 
     public async Task CreateRoomAsync(Room room)
     {
@@ -46,29 +55,69 @@ public sealed class AdminRoomsPage(IPage page)
         await page.Locator("#createRoom").ClickAsync();
     }
 
-    public Task DeleteRoomAsync(string roomName) =>
-        // The delete control is an icon-font glyph. When the icon font is not loaded
-        // (blocked CDN) it has no size and cannot be clicked like a user would,
-        // so the click event is dispatched to it directly.
-        Room(roomName).Locator(".roomDelete").DispatchEventAsync("click");
+    public Task DeleteRoomAsync(string roomName) => IconClick.ClickAsync(Room(roomName).Locator(".roomDelete"));
+
+    /// <summary>Best-effort removal for clean-up: never throws, so it cannot hide the test's own failure.</summary>
+    public async Task TryDeleteRoomAsync(string roomName)
+    {
+        try
+        {
+            if (await Room(roomName).CountAsync() > 0)
+            {
+                await DeleteRoomAsync(roomName);
+            }
+        }
+        catch (PlaywrightException e)
+        {
+            TestContext.Progress.WriteLine($"Clean-up could not delete room {roomName}: {e.Message}");
+        }
+    }
 }
 
 public sealed record Room(string Name, string Type, bool Accessible, int Price, IReadOnlyList<string> Features)
 {
-    /// <summary>A room with a unique name. The admin form is shared by everyone using the demo.</summary>
+    /// <summary>
+    /// A room with a unique name (the admin form is shared by everyone using the demo),
+    /// and a price that cannot appear inside that name.
+    /// </summary>
     public static Room Random() =>
-        new(Name: "Q" + System.Random.Shared.Next(10_000, 99_999), Type: "Family", Accessible: true,
-            Price: System.Random.Shared.Next(50, 500), Features: ["WiFi", "Views"]);
+        new(Name: TestData.UniqueTag(), Type: "Family", Accessible: false,
+            Price: System.Random.Shared.Next(100, 999), Features: ["WiFi", "Views"]);
 }
 
 public sealed class AdminMessagesPage(IPage page)
 {
     public async Task<AdminMessagesPage> OpenAsync()
     {
-        await page.GotoAsync("/admin/message");
+        await page.GotoAsync("admin/message");
         return this;
     }
 
     public ILocator MessageFrom(string name) =>
         page.Locator(".detail", new() { Has = page.GetByText(name, new() { Exact = true }) });
+
+    public Task DeleteMessageFromAsync(string name) =>
+        IconClick.ClickAsync(MessageFrom(name).Locator("[data-testid^='DeleteMessage']"));
+}
+
+/// <summary>
+/// The admin delete controls are icon-font glyphs (Font Awesome from a CDN).
+/// A real click is used whenever the glyph has a size; only when the font did not load
+/// (zero-size element, e.g. a network that blocks the CDN) the click event is dispatched.
+/// </summary>
+internal static class IconClick
+{
+    public static async Task ClickAsync(ILocator icon)
+    {
+        var box = await icon.BoundingBoxAsync();
+        if (box is { Width: > 0, Height: > 0 })
+        {
+            await icon.ClickAsync();
+        }
+        else
+        {
+            TestContext.Progress.WriteLine("Icon has no size (icon font not loaded); dispatching the click event.");
+            await icon.DispatchEventAsync("click");
+        }
+    }
 }
