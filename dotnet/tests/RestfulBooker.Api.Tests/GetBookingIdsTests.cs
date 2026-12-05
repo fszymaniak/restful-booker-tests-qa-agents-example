@@ -35,6 +35,21 @@ public sealed class GetBookingIdsTests : ApiTestBase
     }
 
     [Test]
+    public async Task GetBookingIds_ByLastnameSharedBySeveralBookings_ReturnsAllOfThem()
+    {
+        var lastname = TestData.UniqueTag();
+        var created = new List<int>();
+        foreach (var firstname in new[] { "Ann", "Bob", "Cid" })
+        {
+            created.Add((await CreateBookingAsync(BookingBuilder.Valid() with { Firstname = firstname, Lastname = lastname })).Bookingid);
+        }
+
+        var ids = await IdsAsync(new BookingFilter(Lastname: lastname));
+
+        ids.ShouldBe(created, ignoreOrder: true);
+    }
+
+    [Test]
     public async Task GetBookingIds_ByUnknownName_ReturnsEmptyList()
     {
         var ids = await IdsAsync(new BookingFilter(Lastname: "NoSuchGuest" + Guid.NewGuid().ToString("N")));

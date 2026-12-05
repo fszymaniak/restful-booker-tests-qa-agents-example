@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace RestfulBooker.Ui.Tests.Pages;
 
@@ -19,6 +20,32 @@ public sealed class ReservationPage(IPage page)
         return this;
     }
 
+    public ILocator CalendarMonth => page.Locator(".rbc-toolbar-label");
+
+    /// <summary>Pages the availability calendar forward to the month of <paramref name="date"/>.</summary>
+    public async Task ShowMonthAsync(DateOnly date)
+    {
+        await CalendarMonth.WaitForAsync();
+        var shown = DateOnly.ParseExact(await CalendarMonth.InnerTextAsync(), MonthFormat, CultureInfo.InvariantCulture);
+        var clicks = ((date.Year - shown.Year) * 12) + date.Month - shown.Month;
+        for (var i = 0; i < clicks; i++)
+        {
+            await page.GetByRole(AriaRole.Button, new() { Name = "Next", Exact = true }).ClickAsync();
+        }
+
+        await Assertions.Expect(CalendarMonth).ToHaveTextAsync(date.ToString(MonthFormat, CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>"Unavailable" events in the calendar week that contains <paramref name="date"/> (of the month shown).</summary>
+    public ILocator UnavailableInWeekOf(DateOnly date)
+    {
+        var day = page.Locator(".rbc-date-cell:not(.rbc-off-range)", new()
+        {
+            HasTextRegex = new Regex($"^{date.Day:00}$", RegexOptions.None, TimeSpan.FromSeconds(1)),
+        });
+        return page.Locator(".rbc-month-row", new() { Has = day }).Locator(".rbc-event", new() { HasText = "Unavailable" });
+    }
+
     /// <summary>The first click on "Reserve Now" only reveals the guest form.</summary>
     public async Task OpenGuestFormAsync()
     {
@@ -34,6 +61,8 @@ public sealed class ReservationPage(IPage page)
         await page.Locator("input[name=phone]").FillAsync(guest.Phone);
         await ReserveNowButton.ClickAsync();
     }
+
+    private const string MonthFormat = "MMMM yyyy";
 
     public static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
