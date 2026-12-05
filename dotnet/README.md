@@ -80,6 +80,29 @@ All settings have public defaults and can be overridden with environment variabl
 - **Parallel but polite.** API fixtures run 4 at a time, UI fixtures 2 at a time.
 - **Failure evidence.** UI tests record a Playwright trace and keep it only when the test fails; CI uploads it as an artifact.
 
+## Mutation testing
+
+Coverage says which code a test touches; it does not say whether the test would notice a defect. Mutation testing does: plant a defect, run the tests, and see whether any test fails. The systems under test are not ours, so the defects are planted in the *responses the tests see* (issue #13, option B):
+
+- **API suite:** a `DelegatingHandler` (`MutationHandler`) in front of the `HttpClient` rewrites the matching response.
+- **UI suite:** `Context.RouteAsync("**/ui-api/**")` fetches the real response and fulfils the page with a rewritten one.
+
+Each mutant is one small, realistic defect: a wrong price, a dropped field, a 404 turned into 200, a refused booking, an inbox that comes back empty, and also "fixes" of the known bugs, so the `KnownBug` tests prove they would notice a fix. They live in [`Mutants.cs`](tests/RestfulBooker.Tests.Common/Mutation/Mutants.cs) and are chosen with the `RB_MUTANT` environment variable; without it the tests run unchanged.
+
+The runner checks that the suite is green first, then runs it once per mutant and reports *killed* (at least one test failed), *survived* (none did) or *error*:
+
+```bash
+dotnet build RestfulBooker.slnx -c Release
+dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --suite api
+dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --mutant api-get-price --mutant ui-room-price
+```
+
+Results go to `mutation-results/` (`report.md`, `report.json`, a TRX and a log per run). A survivor is a defect the suite would let through: write the test that kills it, or record why it does not matter. Run against the local containers: a mutant run on the public demos would mix planted defects with real ones.
+
+Limits: the mutants are hand-written by someone who knows the tests, so the score flatters the suite; and a response mutant cannot plant a defect the client never sees (for example, a booking stored with the wrong price but echoed correctly is only caught by a test that reads it back).
+
 ## CI
 
 [`.github/workflows/dotnet-tests.yml`](../.github/workflows/dotnet-tests.yml) runs on pushes and pull requests that touch `dotnet/` or `sut/`, and on demand. Pushes and pull requests test the local containers from `sut/`. On demand you can pick the target (local / public), the suite (all / api / ui) and a test filter; run it with `target: public` to find out whether upstream fixed a known bug. If a local run fails, the job prints the container logs. Each job publishes a test summary on the run page and uploads TRX results; the UI job also uploads Playwright traces of failed tests.
+
+[`.github/workflows/dotnet-mutation.yml`](../.github/workflows/dotnet-mutation.yml) runs the mutation testing on demand only (suite, optional mutant ids, and whether survivors fail the run); it always uses the local containers and uploads `mutation-results`.

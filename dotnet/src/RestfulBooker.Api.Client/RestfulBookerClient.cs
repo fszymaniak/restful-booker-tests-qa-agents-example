@@ -9,10 +9,18 @@ public sealed class RestfulBookerClient : IDisposable
 {
     private readonly HttpClient _http;
 
-    public RestfulBookerClient(Uri baseAddress)
+    /// <param name="baseAddress">Root of the API.</param>
+    /// <param name="interceptor">Optional handler placed in front of the network, e.g. to inject faults.</param>
+    public RestfulBookerClient(Uri baseAddress, DelegatingHandler? interceptor = null)
     {
         // Cookies are set per request (token auth), so the handler must not manage them.
-        var handler = new SocketsHttpHandler { UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(2) };
+        HttpMessageHandler handler = new SocketsHttpHandler { UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(2) };
+        if (interceptor is not null)
+        {
+            interceptor.InnerHandler = handler;
+            handler = interceptor;
+        }
+
         _http = new HttpClient(handler) { BaseAddress = baseAddress, Timeout = TimeSpan.FromSeconds(60) };
     }
 
