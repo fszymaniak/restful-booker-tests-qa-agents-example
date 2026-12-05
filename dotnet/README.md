@@ -1,0 +1,76 @@
+# .NET suites
+
+C# 14 / .NET 10, NUnit 4, Playwright for .NET, Shouldly.
+
+```
+dotnet/
+├── RestfulBooker.slnx
+├── global.json                    # pins the SDK band (10.0.1xx, roll forward)
+├── Directory.Build.props          # shared settings: nullable, warnings as errors, analyzers
+├── Directory.Packages.props       # central package versions
+├── src/
+│   └── RestfulBooker.Api.Client/  # typed HttpClient wrapper for the restful-booker API
+└── tests/
+    ├── RestfulBooker.Tests.Common/  # settings, test data (Bogus), [KnownBug] attribute
+    ├── RestfulBooker.Api.Tests/     # API tests
+    └── RestfulBooker.Ui.Tests/      # Playwright UI tests with page objects
+```
+
+## Running locally
+
+Prerequisites: .NET SDK 10.0.100 or later, and PowerShell (`pwsh`) for the one-time browser install.
+
+```bash
+cd dotnet
+dotnet build
+pwsh tests/RestfulBooker.Ui.Tests/bin/Debug/net10.0/playwright.ps1 install chromium   # once
+dotnet test
+```
+
+Run one suite or a slice of it:
+
+```bash
+dotnet test tests/RestfulBooker.Api.Tests
+dotnet test tests/RestfulBooker.Ui.Tests
+dotnet test --filter TestCategory=Smoke         # fast confidence check
+dotnet test --filter TestCategory!=KnownBug     # only behaviour that is correct today
+dotnet test --filter TestCategory=KnownBug      # only the bug pins
+```
+
+Watch the browser while debugging:
+
+```bash
+dotnet test tests/RestfulBooker.Ui.Tests -- Playwright.LaunchOptions.Headless=false
+```
+
+## Categories
+
+| Category | Meaning |
+|---|---|
+| `Api` / `Ui` | which suite |
+| `Smoke` | small, fast set covering the main happy paths |
+| `E2E` | crosses features (e.g. a contact message checked in the admin inbox) |
+| `KnownBug` | pins a known defect; see [../docs/known-bugs.md](../docs/known-bugs.md) |
+
+## Configuration
+
+All settings have public defaults and can be overridden with environment variables, e.g. to test a local copy of the apps:
+
+| Variable | Default |
+|---|---|
+| `RESTFUL_BOOKER_API_URL` | `https://restful-booker.herokuapp.com/` |
+| `RESTFUL_BOOKER_UI_URL` | `https://automationintesting.online/` |
+| `RESTFUL_BOOKER_API_USERNAME` / `_PASSWORD` | `admin` / `password123` (public demo credentials) |
+| `RESTFUL_BOOKER_UI_USERNAME` / `_PASSWORD` | `admin` / `password` (public demo credentials) |
+
+## Design notes
+
+- **Contract checks for free.** Responses are read with strict JSON options (`UnmappedMemberHandling.Disallow` and required members), so a new, renamed or missing field fails the test that reads it.
+- **Raw access where it matters.** The client returns status and body for every call, and has `SendRawAsync` for XML, URL-encoded and malformed payloads; several endpoints answer with plain text instead of JSON.
+- **Isolation on shared data.** Bookings get a unique last name (`Qa` + 8 hex chars), so filter tests only ever see their own booking. Created bookings are deleted after each test.
+- **Parallel but polite.** API fixtures run 4 at a time, UI fixtures 2 at a time.
+- **Failure evidence.** UI tests record a Playwright trace and keep it only when the test fails; CI uploads it as an artifact.
+
+## CI
+
+[`.github/workflows/dotnet-tests.yml`](../.github/workflows/dotnet-tests.yml) runs on pushes and pull requests that touch `dotnet/`, and on demand. On demand you can pick the suite (all / api / ui) and pass a test filter. Each job publishes a test summary on the run page and uploads TRX results; the UI job also uploads Playwright traces of failed tests.

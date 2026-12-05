@@ -1,0 +1,123 @@
+name: .NET tests
+
+# Lives at the repo root because GitHub only reads workflows from .github/workflows.
+# The path filters keep it scoped to the dotnet/ folder; the TypeScript and Python
+# suites will get their own workflow files next to this one.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dotnet/**"
+      - ".github/workflows/dotnet-tests.yml"
+  pull_request:
+    paths:
+      - "dotnet/**"
+      - ".github/workflows/dotnet-tests.yml"
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Which suite to run
+        type: choice
+        options: [all, api, ui]
+        default: all
+      filter:
+        description: Optional dotnet test --filter, e.g. TestCategory=Smoke or TestCategory!=KnownBug
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per branch at a time: the demos are shared, no need to hammer them.
+  group: dotnet-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: dotnet
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+  FILTER: ${{ inputs.filter }}
+
+jobs:
+  api-tests:
+    name: API tests
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: dotnet/global.json
+          cache: true
+          cache-dependency-path: dotnet/Directory.Packages.props
+
+      - name: Build
+        run: dotnet build tests/RestfulBooker.Api.Tests -c Release
+
+      - name: Test
+        run: >
+          dotnet test tests/RestfulBooker.Api.Tests -c Release --no-build
+          ${FILTER:+--filter "$FILTER"}
+          --logger GitHubActions
+          --logger "trx;LogFileName=api-tests.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-test-results
+          path: dotnet/TestResults
+          retention-days: 14
+
+  ui-tests:
+    name: UI tests (Playwright)
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: dotnet/global.json
+          cache: true
+          cache-dependency-path: dotnet/Directory.Packages.props
+
+      - name: Build
+        run: dotnet build tests/RestfulBooker.Ui.Tests -c Release
+
+      - name: Install Playwright browser
+        run: pwsh tests/RestfulBooker.Ui.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: Test
+        run: >
+          dotnet test tests/RestfulBooker.Ui.Tests -c Release --no-build
+          ${FILTER:+--filter "$FILTER"}
+          --logger GitHubActions
+          --logger "trx;LogFileName=ui-tests.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-results
+          path: dotnet/TestResults
+          retention-days: 14
+
+      - name: Upload Playwright traces of failed tests
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: dotnet/tests/RestfulBooker.Ui.Tests/bin/Release/net10.0/playwright-traces
+          if-no-files-found: ignore
+          retention-days: 14

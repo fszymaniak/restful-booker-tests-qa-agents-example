@@ -1,0 +1,19 @@
+# .NET
+bin/
+obj/
+TestResults/
+*.trx
+.vs/
+*.user
+.idea/
+
+# Playwright
+playwright-traces/
+
+# Node / Python (future suites)
+node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+
+.DS_Store

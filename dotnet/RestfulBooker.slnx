@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RestfulBooker.Api.Client/RestfulBooker.Api.Client.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RestfulBooker.Api.Tests/RestfulBooker.Api.Tests.csproj" />
+    <Project Path="tests/RestfulBooker.Tests.Common/RestfulBooker.Tests.Common.csproj" />
+    <Project Path="tests/RestfulBooker.Ui.Tests/RestfulBooker.Ui.Tests.csproj" />
+  </Folder>
+</Solution>
