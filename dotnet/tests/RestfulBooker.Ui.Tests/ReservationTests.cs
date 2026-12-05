@@ -29,6 +29,24 @@ public sealed class ReservationTests : UiTestBase
 
     [Test]
     [Category("E2E")]
+    public async Task Calendar_AfterReservation_ShowsTheBookedDatesAsUnavailable()
+    {
+        var (checkIn, checkOut) = TestData.FutureStay(nights: 2);
+        var booking = await OpenFirstRoomAsync(checkIn, checkOut);
+        await booking.OpenGuestFormAsync();
+        await booking.SubmitGuestAsync(Guest.Random());
+        await Expect(booking.Confirmation).ToBeVisibleAsync();
+
+        // A fresh visit for other dates: the calendar must now block the booked stay.
+        var (otherCheckIn, otherCheckOut) = TestData.FutureStay(nights: 1);
+        var later = await OpenFirstRoomAsync(otherCheckIn, otherCheckOut);
+        await later.ShowMonthAsync(checkIn);
+
+        await Expect(later.UnavailableInWeekOf(checkIn)).Not.ToHaveCountAsync(0);
+    }
+
+    [Test]
+    [Category("E2E")]
     [KnownBug(DoubleBookingCrashIssue)]
     [Description("The backend correctly refuses the second booking (409), but the page crashes with a JavaScript error instead of telling the guest.")]
     public async Task ReserveRoom_ForDatesAlreadyBooked_IsRefused_ButThePageCrashes()
