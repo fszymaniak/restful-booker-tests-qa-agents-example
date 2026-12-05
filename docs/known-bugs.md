@@ -2,6 +2,8 @@
 
 Defects found in [restful-booker](https://restful-booker.herokuapp.com/apidoc/index.html) (API) and [restful-booker-platform](https://automationintesting.online) (UI) while writing these suites. Each was reproduced against the live services (#1–#12 on 2026-12-05, #5 re-diagnosed and #14–#18 found in the follow-up review).
 
+The pinned local containers from `sut/` reproduce all of them too: every KnownBug test passes against them (checked 2026-12-05).
+
 They are tracked as GitHub issues with the `known-bug` label. These are bugs in third-party demos that this repository cannot fix; the issues exist to document them and to link them to the tests.
 
 ## How the tests treat them
