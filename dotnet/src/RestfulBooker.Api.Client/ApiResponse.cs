@@ -15,9 +15,20 @@ public sealed class ApiResponse
 
     public string? MediaType { get; init; }
 
-    public T As<T>() =>
-        JsonSerializer.Deserialize<T>(Body, Json.Strict)
-        ?? throw new InvalidOperationException($"Response body is not a {typeof(T).Name}: {Body}");
+    /// <summary>
+    /// Reads the body as JSON. The media type is part of the contract: a JSON body served as
+    /// anything but application/json breaks clients that trust the header, so it fails here too.
+    /// </summary>
+    public T As<T>()
+    {
+        if (!string.Equals(MediaType, MediaTypes.Json, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Expected {MediaTypes.Json} for a {typeof(T).Name}, got '{MediaType ?? "no media type"}': {Body}");
+        }
+
+        return JsonSerializer.Deserialize<T>(Body, Json.Strict)
+            ?? throw new InvalidOperationException($"Response body is not a {typeof(T).Name}: {Body}");
+    }
 
     public override string ToString() => $"{(int)StatusCode} {StatusCode}: {Body}";
 

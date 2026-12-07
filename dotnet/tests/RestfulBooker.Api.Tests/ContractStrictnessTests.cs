@@ -36,6 +36,24 @@ public sealed class ContractStrictnessTests
         Should.Throw<JsonException>(() => JsonSerializer.Deserialize<Booking>(json, Json.Strict));
     }
 
+    [TestCase("application/json", true)]
+    [TestCase("Application/JSON", true)]
+    [TestCase("text/plain", false)]
+    [TestCase(null, false)]
+    public void As_RequiresTheJsonMediaType(string? mediaType, bool accepted)
+    {
+        var response = new ApiResponse { StatusCode = System.Net.HttpStatusCode.OK, Body = ValidBooking, MediaType = mediaType };
+
+        if (accepted)
+        {
+            response.As<Booking>().Firstname.ShouldBe("Jim");
+        }
+        else
+        {
+            Should.Throw<InvalidOperationException>(() => response.As<Booking>()).Message.ShouldContain("application/json");
+        }
+    }
+
     [Test]
     public void Strict_AcceptsNullPrice_BecauseTheApiCanReturnIt()
     {
