@@ -103,5 +103,7 @@ public static class Mutants
     private static Mutant? Resolve(string? id) =>
         string.IsNullOrWhiteSpace(id)
             ? null
-            : All.FirstOrDefault(m => m.Id == id) ?? throw new InvalidOperationException($"Unknown mutant '{id}' in {EnvironmentVariable}.");
+            : GeneratedMutants.IsGenerated(id)
+                ? GeneratedMutants.Parse(id)
+                : All.FirstOrDefault(m => m.Id == id) ?? throw new InvalidOperationException($"Unknown mutant '{id}' in {EnvironmentVariable}.");
 }

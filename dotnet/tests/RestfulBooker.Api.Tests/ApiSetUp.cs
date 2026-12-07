@@ -22,7 +22,10 @@ public sealed class ApiSetUp
             TestContext.Progress.WriteLine($"MUTANT ACTIVE: {mutant}");
         }
 
-        Client = new RestfulBookerClient(TestSettings.ApiBaseUrl, mutant is null ? null : new MutationHandler(mutant));
+        DelegatingHandler? interceptor = mutant is not null ? new MutationHandler(mutant)
+            : GeneratedMutants.RecordingFile is { } recording ? new RecordingHandler(recording)
+            : null;
+        Client = new RestfulBookerClient(TestSettings.ApiBaseUrl, interceptor);
 
         // A sleeping Heroku app can need a few attempts before it answers.
         for (var attempt = 1; ; attempt++)
@@ -33,6 +36,11 @@ public sealed class ApiSetUp
                 if (ping.StatusCode == HttpStatusCode.Created)
                 {
                     return;
+                }
+
+                if ((int)ping.StatusCode < 500 && ping.StatusCode != HttpStatusCode.TooManyRequests)
+                {
+                    Assert.Fail($"GET /ping answered {(int)ping.StatusCode} instead of 201.");
                 }
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException && attempt < 5)

@@ -99,10 +99,26 @@ dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build --
 
 Results go to `mutation-results/` (`report.md`, `report.json`, a TRX and a log per run). A survivor is a defect the suite would let through: write the test that kills it, or record why it does not matter. Run against the local containers: a mutant run on the public demos would mix planted defects with real ones.
 
-Limits: the mutants are hand-written by someone who knows the tests, so the score flatters the suite; and a response mutant cannot plant a defect the client never sees (for example, a booking stored with the wrong price but echoed correctly is only caught by a test that reads it back).
+### Generated mutants (API)
+
+The hand-written catalog is biased: it was written by someone who knows the tests. `--generated` takes that choice away. The baseline run records every API response (`RB_RECORD`); for each method, path template and status seen, every JSON field then gets every operator that fits its type:
+
+| Category | Operators | Meaning |
+|---|---|---|
+| value | string `+x`, ISO date `+1 day`, number `+1`, bool flipped; arrays: first / last dropped, emptied, first duplicated; plain-text body `+x` | The response stays schema-valid, only the data is wrong. **This is the honest score.** |
+| shape | field dropped, JSON served as `text/plain` | The contract is broken; the strict JSON options kill these for free. |
+| status | a neighbouring code (200↔201, 403→401, 404→400, 500→503, …) | |
+
+The mutant id is the whole recipe (`gen GET /booking/{id} 200 $.bookingdates.checkin date+1`), so a survivor can be replayed with `--mutant "<id>"`. XML bodies only get status mutants.
+
+```bash
+dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --generated
+```
+
+Limits: the hand-written mutants flatter the suite (use `--generated` for the API); and a response mutant cannot plant a defect the client never sees (for example, a booking stored with the wrong price but echoed correctly is only caught by a test that reads it back).
 
 ## CI
 
 [`.github/workflows/dotnet-tests.yml`](../.github/workflows/dotnet-tests.yml) runs on pushes and pull requests that touch `dotnet/` or `sut/`, and on demand. Pushes and pull requests test the local containers from `sut/`. On demand you can pick the target (local / public), the suite (all / api / ui) and a test filter; run it with `target: public` to find out whether upstream fixed a known bug. If a local run fails, the job prints the container logs. Each job publishes a test summary on the run page and uploads TRX results; the UI job also uploads Playwright traces of failed tests.
 
-[`.github/workflows/dotnet-mutation.yml`](../.github/workflows/dotnet-mutation.yml) runs the mutation testing on demand only (suite, optional mutant ids, and whether survivors fail the run); it always uses the local containers and uploads `mutation-results`.
+[`.github/workflows/dotnet-mutation.yml`](../.github/workflows/dotnet-mutation.yml) runs the mutation testing on demand only (mode hand-written / generated, suite, optional mutant ids, and whether survivors fail the run); it always uses the local containers and uploads `mutation-results`.

@@ -8,6 +8,11 @@ name: .NET mutation testing
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "hand-written: the curated catalog in Mutants.cs. generated: mutants derived from recorded API traffic (API suite only)."
+        type: choice
+        options: [hand-written, generated]
+        default: hand-written
       suite:
         description: Which suite's mutants to run
         type: choice
@@ -42,9 +47,9 @@ env:
 
 jobs:
   mutation:
-    name: Mutation testing (${{ inputs.suite }})
+    name: Mutation testing (${{ inputs.mode }}, ${{ inputs.mode == 'generated' && 'api' || inputs.suite }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
@@ -60,7 +65,7 @@ jobs:
       - name: Start systems under test
         working-directory: .
         env:
-          SUITE: ${{ inputs.suite }}
+          SUITE: ${{ inputs.mode == 'generated' && 'api' || inputs.suite }}
         run: |
           services=""
           [ "$SUITE" != "ui" ] && services="$services restful-booker"
@@ -71,17 +76,19 @@ jobs:
         run: dotnet build RestfulBooker.slnx -c Release
 
       - name: Install Playwright browser
-        if: inputs.suite != 'api'
+        if: inputs.mode != 'generated' && inputs.suite != 'api'
         run: pwsh tests/RestfulBooker.Ui.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
       - name: Run mutants
         env:
-          SUITE: ${{ inputs.suite }}
+          SUITE: ${{ inputs.mode == 'generated' && 'api' || inputs.suite }}
+          GENERATED: ${{ inputs.mode == 'generated' }}
           MUTANTS: ${{ inputs.mutants }}
           FAIL_ON_SURVIVORS: ${{ inputs.fail-on-survivors }}
         run: |
           args=(--suite "$SUITE" --configuration Release --output mutation-results)
           for id in $MUTANTS; do args+=(--mutant "$id"); done
+          [ "$GENERATED" = "true" ] && args+=(--generated)
           [ "$FAIL_ON_SURVIVORS" = "true" ] && args+=(--fail-on-survivors)
           dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- "${args[@]}"
 
