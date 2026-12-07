@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Bench.Timing/Bench.Timing.csproj" />
+  <Project Path="Bench.NUnit.Overhead/Bench.NUnit.Overhead.csproj" />
+  <Project Path="Bench.NUnit.Latency/Bench.NUnit.Latency.csproj" />
+  <Project Path="Bench.XUnit.Overhead/Bench.XUnit.Overhead.csproj" />
+  <Project Path="Bench.XUnit.Latency/Bench.XUnit.Latency.csproj" />
+</Solution>

@@ -1,0 +1,86 @@
+name: .NET test framework benchmark
+
+# Measures test frameworks, not the systems under test: see dotnet/benchmarks/frameworks/README.md.
+# On demand only. All variants run in one job, so they share one machine; compare within a run only.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Measured rounds
+        type: number
+        default: 15
+      warmup:
+        description: Discarded warm-up rounds
+        type: number
+        default: 2
+      frameworks:
+        description: Comma-separated
+        type: string
+        default: NUnit,XUnit
+      workloads:
+        description: Comma-separated
+        type: string
+        default: Overhead,Latency
+      modes:
+        description: Comma-separated
+        type: string
+        default: seq,par4
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dotnet-benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: dotnet/benchmarks/frameworks
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  benchmark:
+    name: Benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: dotnet/global.json
+          cache: true
+          cache-dependency-path: |
+            dotnet/Directory.Packages.props
+            dotnet/benchmarks/frameworks/**/*.csproj
+
+      - name: Generated projects are up to date
+        run: |
+          python3 generate.py
+          git diff --exit-code -- .
+
+      - name: Build
+        run: dotnet build Frameworks.slnx -c Release
+
+      - name: Benchmark
+        env:
+          RUNS: ${{ inputs.runs }}
+          WARMUP: ${{ inputs.warmup }}
+          FRAMEWORKS: ${{ inputs.frameworks }}
+          WORKLOADS: ${{ inputs.workloads }}
+          MODES: ${{ inputs.modes }}
+        run: >
+          python3 bench.py --runs "$RUNS" --warmup "$WARMUP" --frameworks "$FRAMEWORKS"
+          --workloads "$WORKLOADS" --modes "$MODES" --out results
+
+      - name: Upload results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-results
+          path: dotnet/benchmarks/frameworks/results
+          retention-days: 30
