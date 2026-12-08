@@ -25,35 +25,51 @@ EPOCH_TICKS = 621_355_968_000_000_000  # .NET ticks at 1970-01-01
 
 # Comparable across frameworks: where the time goes from launch to exit.
 PHASES = [
-    ("before", "launch of dotnet test until the first test starts"),
+    ("before", "launch until the first test starts"),
     ("execution", "first test start until last test end"),
-    ("after", "last test end until dotnet test returns (reporting, exit)"),
+    ("after", "last test end until the command returns (reporting, exit)"),
 ]
 # Not comparable across frameworks: xUnit v3 runs the tests in its own process below the
 # VSTest testhost, NUnit inside the testhost, so "process start" means a different process.
 DETAIL = [
-    ("cli", "launch until the process that runs the tests starts"),
+    ("cli", "launch until the process that runs the tests starts (for exe: none, the binary is that process)"),
     ("host", "that process start until the test assembly is initialised"),
     ("discovery", "until the first test starts"),
 ]
 
 
-def command(project: str, mode: str, configuration: str) -> list[str]:
-    return ["dotnet", "test", str(ROOT / project), "-c", configuration, "--no-build",
-            "--settings", str(ROOT / f"{mode}.runsettings")]
+RUNNERS = {
+    "vstest": "dotnet test with VSTest (the default)",
+    "mtp": "dotnet test with Microsoft.Testing.Platform (opted in by mtp/global.json)",
+    "exe": "the test binary run directly, on Microsoft.Testing.Platform",
+}
 
 
-def run_once(project: str, mode: str, configuration: str) -> dict:
+def command(framework: str, workload: str, runner: str, mode: str, configuration: str) -> tuple[list[str], Path]:
+    """The command line and working directory of one variant."""
+    project = f"Bench.{framework}.{workload}.{'VSTest' if runner == 'vstest' else 'MTP'}"
+    settings = str(ROOT / f"{mode}.runsettings")
+    # Same limit, each framework's own switch: NUnit reads the runsettings, xUnit takes --max-threads.
+    limit = ["--settings", settings] if framework == "NUnit" else ["--max-threads", {"seq": "1", "par4": "4"}[mode]]
+    if runner == "vstest":
+        return ["dotnet", "test", str(ROOT / project), "-c", configuration, "--no-build", "--settings", settings], ROOT
+    if runner == "mtp":
+        return ["dotnet", "test", "--project", str(ROOT / project), "-c", configuration, "--no-build", *limit], ROOT / "mtp"
+    return [str(ROOT / project / "bin" / configuration / "net10.0" / project), *limit], ROOT
+
+
+def run_once(framework: str, workload: str, runner: str, mode: str, configuration: str) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         timing_file = Path(tmp) / "timing.json"
         env = dict(os.environ, BENCH_TIMING_FILE=str(timing_file))
         launch = time.time()
         start = time.perf_counter()
-        result = subprocess.run(command(project, mode, configuration), env=env,
+        args, cwd = command(framework, workload, runner, mode, configuration)
+        result = subprocess.run(args, env=env, cwd=cwd,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
         total = time.perf_counter() - start
         if result.returncode != 0 or not timing_file.exists():
-            sys.exit(f"{project} ({mode}) failed with exit code {result.returncode}:\n{result.stdout[-3000:]}")
+            sys.exit(f"{framework} {workload} {runner} {mode} failed with exit code {result.returncode}:\n{result.stdout[-3000:]}")
         t = json.loads(timing_file.read_text())
 
     def seconds(ticks: int) -> float:
@@ -84,23 +100,25 @@ def main() -> None:
     parser.add_argument("--warmup", type=int, default=2)
     parser.add_argument("--frameworks", default="NUnit,XUnit")
     parser.add_argument("--workloads", default="Overhead,Latency")
+    parser.add_argument("--runners", default="vstest,mtp,exe")
     parser.add_argument("--modes", default="seq,par4")
     parser.add_argument("--configuration", default="Release")
     parser.add_argument("--out", default="results")
     args = parser.parse_args()
 
-    variants = [(w, f, m) for w in args.workloads.split(",") for f in args.frameworks.split(",") for m in args.modes.split(",")]
+    variants = [(w, f, r, m) for w in args.workloads.split(",") for f in args.frameworks.split(",")
+                for r in args.runners.split(",") for m in args.modes.split(",")]
     samples: dict[tuple, list[dict]] = {v: [] for v in variants}
     rounds = args.warmup + args.runs
     for r in range(rounds):
         # Rotate the order every round, so no variant always runs first or last.
         order = variants[r % len(variants):] + variants[:r % len(variants)]
         label = "warm-up" if r < args.warmup else f"run {r - args.warmup + 1}/{args.runs}"
-        for (w, f, m) in order:
-            sample = run_once(f"Bench.{f}.{w}", m, args.configuration)
+        for (w, f, rn, m) in order:
+            sample = run_once(f, w, rn, m, args.configuration)
             if r >= args.warmup:
-                samples[(w, f, m)].append(sample)
-            print(f"{label:>10}  {w:<9} {f:<6} {m:<5} total {sample['total']:.2f}s  execution {sample['execution']:.2f}s", flush=True)
+                samples[(w, f, rn, m)].append(sample)
+            print(f"{label:>10}  {w:<9} {f:<6} {rn:<6} {m:<5} total {sample['total']:.2f}s  execution {sample['execution']:.2f}s", flush=True)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -113,9 +131,9 @@ def main() -> None:
         "runs": args.runs,
         "warmup": args.warmup,
     }
-    results = [{"workload": w, "framework": f, "mode": m, "samples": s,
+    results = [{"workload": w, "framework": f, "runner": rn, "mode": m, "samples": s,
                 "summary": {k: summary([x[k] for x in s]) for k in ["total"] + [p for p, _ in PHASES + DETAIL]}}
-               for (w, f, m), s in samples.items()]
+               for (w, f, rn, m), s in samples.items()]
     (out / "results.json").write_text(json.dumps({"meta": meta, "results": results}, indent=2))
     report = markdown(meta, results)
     (out / "report.md").write_text(report)
@@ -131,11 +149,11 @@ def markdown(meta: dict, results: list[dict]) -> str:
         return f"{s['median']:.2f} ({s['q1']:.2f}–{s['q3']:.2f})"
 
     def table(keys: list[tuple[str, str]], spread: bool) -> list[str]:
-        rows = ["| Framework | Mode | " + " | ".join(k for k, _ in keys) + (" | Spread of total |" if spread else " |"),
-                "|---|---|" + "---|" * (len(keys) + (1 if spread else 0))]
+        rows = ["| Framework | Runner | Mode | " + " | ".join(k for k, _ in keys) + (" | Spread of total |" if spread else " |"),
+                "|---|---|---|" + "---|" * (len(keys) + (1 if spread else 0))]
         for r in (r for r in results if r["workload"] == workload):
             s = r["summary"]
-            row = f"| {r['framework']} | {r['mode']} | " + " | ".join(cell(s[k]) for k, _ in keys)
+            row = f"| {r['framework']} | {r['runner']} | {r['mode']} | " + " | ".join(cell(s[k]) for k, _ in keys)
             if spread:
                 row += f" | {(s['total']['q3'] - s['total']['q1']) / s['total']['median'] * 100:.0f}%"
             rows.append(row + " |")
@@ -148,19 +166,21 @@ def markdown(meta: dict, results: list[dict]) -> str:
         if r["workload"] == "Latency" and r["mode"] in expected:
             got, want = r["summary"]["execution"]["median"], expected[r["mode"]]
             ok = want <= got <= want * 1.25
-            checks.append(f"{'✅' if ok else '❌'} {r['framework']} {r['mode']}: execution {got:.2f}s, expected {want:.1f}–{want * 1.25:.2f}s")
+            checks.append(f"{'✅' if ok else '❌'} {r['framework']} {r['runner']} {r['mode']}: execution {got:.2f}s, expected {want:.1f}–{want * 1.25:.2f}s")
 
     lines = ["# Test framework benchmark", "",
              f"{meta['runs']} runs after {meta['warmup']} warm-up rounds, variants round-robin. "
              f"Median in seconds, interquartile range in brackets. .NET SDK {meta['dotnet']}, "
              f"{meta['cpus']} CPUs, {meta['machine']}, commit `{meta['commit']}`, {meta['date']}.", "",
-             "Columns: **total**: wall time of `dotnet test`; " + "; ".join(f"**{p}**: {d}" for p, d in PHASES) + ".", ""]
+             "Runners: " + "; ".join(f"**{k}**: {v}" for k, v in RUNNERS.items()) + ".", "",
+             "Columns: **total**: wall time from launch to exit; " + "; ".join(f"**{p}**: {d}" for p, d in PHASES) + ".", ""]
     if checks:
         lines += ["**Sanity check** (the parallelism settings took effect): " + "; ".join(checks) + ".", ""]
     for workload in dict.fromkeys(r["workload"] for r in results):
         lines += [f"## {workload}", ""] + table([("total", "")] + PHASES, spread=True) + [""]
         lines += ["<details><summary>Start-up detail (not comparable across frameworks)</summary>", "",
-                  "xUnit v3 runs the tests in a separate process below the VSTest testhost; NUnit runs them inside the testhost. "
+                  "Under VSTest, xUnit v3 runs the tests in a separate process below the testhost, NUnit inside the testhost. "
+                  "Under MTP the test binary is the process. "
                   + "; ".join(f"**{p}**: {d}" for p, d in DETAIL) + ".", ""]
         lines += table(DETAIL, spread=False) + ["", "</details>", ""]
     return "\n".join(lines)

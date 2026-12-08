@@ -21,6 +21,10 @@ on:
         description: Comma-separated
         type: string
         default: Overhead,Latency
+      runners:
+        description: "Comma-separated: vstest, mtp (dotnet test on Microsoft.Testing.Platform), exe (test binary run directly)"
+        type: string
+        default: vstest,mtp,exe
       modes:
         description: Comma-separated
         type: string
@@ -72,10 +76,11 @@ jobs:
           WARMUP: ${{ inputs.warmup }}
           FRAMEWORKS: ${{ inputs.frameworks }}
           WORKLOADS: ${{ inputs.workloads }}
+          RUNNERS: ${{ inputs.runners }}
           MODES: ${{ inputs.modes }}
         run: >
           python3 bench.py --runs "$RUNS" --warmup "$WARMUP" --frameworks "$FRAMEWORKS"
-          --workloads "$WORKLOADS" --modes "$MODES" --out results
+          --workloads "$WORKLOADS" --runners "$RUNNERS" --modes "$MODES" --out results
 
       - name: Upload results
         if: ${{ !cancelled() }}
