@@ -1,7 +1,11 @@
 <Solution>
   <Project Path="Bench.Timing/Bench.Timing.csproj" />
-  <Project Path="Bench.NUnit.Overhead/Bench.NUnit.Overhead.csproj" />
-  <Project Path="Bench.NUnit.Latency/Bench.NUnit.Latency.csproj" />
-  <Project Path="Bench.XUnit.Overhead/Bench.XUnit.Overhead.csproj" />
-  <Project Path="Bench.XUnit.Latency/Bench.XUnit.Latency.csproj" />
+  <Project Path="Bench.NUnit.Overhead.VSTest/Bench.NUnit.Overhead.VSTest.csproj" />
+  <Project Path="Bench.NUnit.Latency.VSTest/Bench.NUnit.Latency.VSTest.csproj" />
+  <Project Path="Bench.XUnit.Overhead.VSTest/Bench.XUnit.Overhead.VSTest.csproj" />
+  <Project Path="Bench.XUnit.Latency.VSTest/Bench.XUnit.Latency.VSTest.csproj" />
+  <Project Path="Bench.NUnit.Overhead.MTP/Bench.NUnit.Overhead.MTP.csproj" />
+  <Project Path="Bench.NUnit.Latency.MTP/Bench.NUnit.Latency.MTP.csproj" />
+  <Project Path="Bench.XUnit.Overhead.MTP/Bench.XUnit.Overhead.MTP.csproj" />
+  <Project Path="Bench.XUnit.Latency.MTP/Bench.XUnit.Latency.MTP.csproj" />
 </Solution>
