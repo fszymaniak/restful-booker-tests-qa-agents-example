@@ -30,6 +30,21 @@ FRAMEWORKS = {
         "class_attr": "",
         "test_attr": "[Fact]",
     },
+    "MSTest": {
+        "usings": ["Microsoft.VisualStudio.TestTools.UnitTesting"],
+        # Class-level parallelism and the worker count both come from the runsettings.
+        "assembly": "",
+        "class_attr": "[TestClass]",
+        "test_attr": "[TestMethod]",
+    },
+    "TUnit": {
+        "usings": ["TUnit.Core"],
+        # TUnit runs every test in parallel by default. One key per class keeps the tests of a
+        # class sequential, as in the other frameworks; the limit comes from --maximum-parallel-tests.
+        "assembly": "",
+        "class_attr": '[NotInParallel("{cls}")]',
+        "test_attr": "[Test]",
+    },
 }
 
 # Each framework is built once per test platform. The two builds cannot be one project:
@@ -37,6 +52,7 @@ FRAMEWORKS = {
 RUNNERS = {
     "VSTest": {
         "NUnit": {"packages": ["Microsoft.NET.Test.Sdk", "NUnit", "NUnit3TestAdapter"], "properties": {}},
+        "MSTest": {"packages": ["Microsoft.NET.Test.Sdk", "MSTest.TestFramework", "MSTest.TestAdapter"], "properties": {}},
         "XUnit": {
             "packages": ["Microsoft.NET.Test.Sdk", "xunit.v3", "xunit.runner.visualstudio"],
             # xunit.v3 defaults to Microsoft.Testing.Platform; switch it off for VSTest.
@@ -44,7 +60,10 @@ RUNNERS = {
                            "IsTestingPlatformApplication": "false"},
         },
     },
+    # TUnit exists only on MTP, so it has no VSTest build.
     "MTP": {
+        "MSTest": {"packages": ["MSTest.TestFramework", "MSTest.TestAdapter"], "properties": {"OutputType": "Exe", "EnableMSTestRunner": "true"}},
+        "TUnit": {"packages": ["TUnit"], "properties": {"OutputType": "Exe"}},
         "NUnit": {"packages": ["NUnit", "NUnit3TestAdapter"], "properties": {"OutputType": "Exe", "EnableNUnitRunner": "true"}},
         "XUnit": {
             "packages": ["xunit.v3"],
@@ -80,25 +99,25 @@ def csproj(build: dict) -> str:
 def tests(fw_name: str, fw: dict, workload: str, spec: dict) -> str:
     ns = f"Bench.{fw_name}.{workload}"
     lines = [HEADER]
-    lines += [f"using {u};" for u in fw["usings"]] + ["using Bench.Instrumentation;", "using Shouldly;", ""]
+    lines += [f"using {u};" for u in fw["usings"]] + ["using BenchTiming = Bench.Instrumentation.Timing;", "using Shouldly;", ""]
     if fw["assembly"]:
         lines += [fw["assembly"], ""]
     lines += [f"namespace {ns};", ""]
     lines += ["internal static class Module", "{",
               "    [System.Runtime.CompilerServices.ModuleInitializer]",
-              "    internal static void Init() => Timing.AssemblyLoaded();", "}", ""]
+              "    internal static void Init() => BenchTiming.AssemblyLoaded();", "}", ""]
     signature = "public async Task" if spec["async"] else "public void"
     for c in range(1, spec["classes"] + 1):
         if fw["class_attr"]:
-            lines.append(fw["class_attr"])
+            lines.append(fw["class_attr"].replace("{cls}", f"Class{c:02}"))
         lines += [f"public sealed class Class{c:02}", "{"]
         for t in range(1, spec["tests"] + 1):
             lines += [f"    {fw['test_attr']}",
                       f"    {signature} Test{t:02}()",
                       "    {",
-                      "        Timing.Enter();",
+                      "        BenchTiming.Enter();",
                       f"        {spec['body']}",
-                      "        Timing.Exit();",
+                      "        BenchTiming.Exit();",
                       "    }"]
             if t < spec["tests"]:
                 lines.append("")
@@ -110,6 +129,8 @@ def main() -> None:
     projects = []
     for runner, builds in RUNNERS.items():
         for fw_name, fw in FRAMEWORKS.items():
+            if fw_name not in builds:
+                continue
             for workload, spec in WORKLOADS.items():
                 name = f"Bench.{fw_name}.{workload}.{runner}"
                 folder = ROOT / name
