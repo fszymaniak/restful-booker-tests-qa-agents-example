@@ -20,7 +20,7 @@ on:
       workloads:
         description: Comma-separated
         type: string
-        default: Overhead,Latency
+        default: Overhead,Latency,Api
       runners:
         description: "Comma-separated: vstest, mtp (dotnet test on Microsoft.Testing.Platform), exe (test binary run directly)"
         type: string
@@ -66,6 +66,13 @@ jobs:
         run: |
           python3 generate.py
           git diff --exit-code -- .
+
+      - name: Start restful-booker (Api workload)
+        if: contains(inputs.workloads, 'Api')
+        working-directory: .
+        run: |
+          docker compose -f sut/docker-compose.yml up -d --wait restful-booker
+          echo "RESTFUL_BOOKER_API_URL=http://localhost:3001" >> "$GITHUB_ENV"
 
       - name: Build
         run: dotnet build Frameworks.slnx -c Release

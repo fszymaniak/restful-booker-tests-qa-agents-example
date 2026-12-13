@@ -8,6 +8,7 @@ Do .NET test frameworks differ in speed when the tests themselves cost nothing, 
 |---|---|---|
 | **Overhead** | 1000 tests (50 classes × 20) that do nothing but one Shouldly assertion | the framework's own cost: start-up, discovery, per-test lifecycle, reporting |
 | **Latency** | 100 tests (10 classes × 10) that each `await Task.Delay(50)` | the parallelism model, with deterministic "I/O" and no system under test |
+| **Api** | 16 real API tests (4 classes × 4: auth, create, update, filter) against the local restful-booker container | whether any of it matters for a real integration suite |
 
 Each workload runs in two modes, with the same limit for every framework (`*.runsettings`):
 
@@ -15,6 +16,8 @@ Each workload runs in two modes, with the same limit for every framework (`*.run
 - `par4`: test classes in parallel, at most 4 at a time.
 
 For Latency, 100 tests × 50 ms is 5 s of waiting. With 4 workers nothing can finish before 1.25 s. A framework that hands out whole classes needs 3 waves of 10 × 50 ms, which is 1.5 s. The report checks every variant against these bounds (plus 25% slack), which proves the limit took effect.
+
+The Api test bodies live once in `Bench.Api.Scenarios` and every framework calls the same methods, so only the framework around them differs. Each scenario deletes what it creates, so the in-memory store does not grow from run to run. Start the container first (`docker compose -f sut/docker-compose.yml up -d --wait restful-booker`) and set `RESTFUL_BOOKER_API_URL=http://localhost:3001`.
 
 ## How it is measured
 
@@ -49,4 +52,4 @@ The [benchmark workflow](../../../.github/workflows/dotnet-benchmark.yml) runs t
 
 ## Planned
 
-A sample of the real API tests; failure-message quality of Shouldly, FluentAssertions 7 and the NUnit constraints.
+Failure-message quality of Shouldly, FluentAssertions 7 and the NUnit constraints.
