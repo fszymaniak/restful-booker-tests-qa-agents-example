@@ -1,6 +1,7 @@
 name: .NET test framework benchmark
 
 # Measures test frameworks, not the systems under test: see dotnet/benchmarks/frameworks/README.md.
+# The assertions job writes the failure messages of three assertion libraries: see dotnet/benchmarks/assertions/README.md.
 # On demand only. All variants run in one job, so they share one machine; compare within a run only.
 on:
   workflow_dispatch:
@@ -96,3 +97,26 @@ jobs:
           name: benchmark-results
           path: dotnet/benchmarks/frameworks/results
           retention-days: 30
+
+  assertions:
+    name: Assertion messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: dotnet
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: dotnet/global.json
+          cache: true
+          cache-dependency-path: |
+            dotnet/Directory.Packages.props
+            dotnet/benchmarks/assertions/**/*.csproj
+
+      - name: Compare failure messages
+        run: |
+          dotnet run --project benchmarks/assertions/Bench.Assertions -c Release -- assertions.md
+          cat assertions.md >> "$GITHUB_STEP_SUMMARY"
