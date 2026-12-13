@@ -50,6 +50,6 @@ python3 bench.py --runs 15 --warmup 2 --out results
 
 The [benchmark workflow](../../../.github/workflows/dotnet-benchmark.yml) runs the same on a GitHub runner on demand. Compare variants only within one run: runners differ from run to run.
 
-## Planned
+## Assertion libraries
 
-Failure-message quality of Shouldly, FluentAssertions 7 and the NUnit constraints.
+The other axis is compared by failure message rather than time: see [../assertions/README.md](../assertions/README.md).
