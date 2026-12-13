@@ -22,7 +22,7 @@ public sealed class CreateBookingTests : ApiTestBase
         var created = response.As<CreatedBooking>();
         Track(created.Bookingid);
         created.Bookingid.ShouldBeGreaterThan(0);
-        created.Booking.ShouldBe(booking);
+        created.Booking.ShouldBeEquivalentTo(booking);
     }
 
     [Test]
@@ -56,7 +56,7 @@ public sealed class CreateBookingTests : ApiTestBase
         root.Name.LocalName.ShouldBe("created-booking");
         var id = int.Parse(root.Element("bookingid")!.Value, CultureInfo.InvariantCulture);
         Track(id);
-        FromXml(root.Element("booking")!).ShouldBe(booking);
+        FromXml(root.Element("booking")!).ShouldBeEquivalentTo(booking);
         await ShouldBeStoredAsync(id, booking);
     }
 

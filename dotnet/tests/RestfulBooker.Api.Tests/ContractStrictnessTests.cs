@@ -19,7 +19,7 @@ public sealed class ContractStrictnessTests
     {
         var booking = JsonSerializer.Deserialize<Booking>(ValidBooking, Json.Strict)!;
 
-        booking.ShouldBe(new Booking("Jim", "Brown", 111, true, new BookingDates("2018-01-01", "2019-01-01"), "Breakfast"));
+        booking.ShouldBeEquivalentTo(new Booking("Jim", "Brown", 111, true, new BookingDates("2018-01-01", "2019-01-01"), "Breakfast"));
     }
 
     [TestCase("\"firstname\":\"Jim\"", "\"Firstname\":\"Jim\"", TestName = "Strict_RejectsRenamedLetterCase")]
