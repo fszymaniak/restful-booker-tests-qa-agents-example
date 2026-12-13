@@ -49,8 +49,12 @@ def command(framework: str, workload: str, runner: str, mode: str, configuration
     """The command line and working directory of one variant."""
     project = f"Bench.{framework}.{workload}.{'VSTest' if runner == 'vstest' else 'MTP'}"
     settings = str(ROOT / f"{mode}.runsettings")
-    # Same limit, each framework's own switch: NUnit reads the runsettings, xUnit takes --max-threads.
-    limit = ["--settings", settings] if framework == "NUnit" else ["--max-threads", {"seq": "1", "par4": "4"}[mode]]
+    # Same limit, each framework's own switch under MTP. Under VSTest every framework reads the runsettings.
+    workers = {"seq": "1", "par4": "4"}[mode]
+    limit = {
+        "XUnit": ["--max-threads", workers],
+        "TUnit": ["--maximum-parallel-tests", workers],
+    }.get(framework, ["--settings", settings])
     if runner == "vstest":
         return ["dotnet", "test", str(ROOT / project), "-c", configuration, "--no-build", "--settings", settings], ROOT
     if runner == "mtp":
@@ -61,7 +65,9 @@ def command(framework: str, workload: str, runner: str, mode: str, configuration
 def run_once(framework: str, workload: str, runner: str, mode: str, configuration: str) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         timing_file = Path(tmp) / "timing.json"
-        env = dict(os.environ, BENCH_TIMING_FILE=str(timing_file))
+        # Telemetry off for every variant: MTP-based frameworks otherwise call home during the run.
+        env = dict(os.environ, BENCH_TIMING_FILE=str(timing_file),
+                   TESTINGPLATFORM_TELEMETRY_OPTOUT="1", DOTNET_CLI_TELEMETRY_OPTOUT="1")
         launch = time.time()
         start = time.perf_counter()
         args, cwd = command(framework, workload, runner, mode, configuration)
@@ -98,7 +104,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=int, default=15)
     parser.add_argument("--warmup", type=int, default=2)
-    parser.add_argument("--frameworks", default="NUnit,XUnit")
+    parser.add_argument("--frameworks", default="NUnit,XUnit,MSTest,TUnit")
     parser.add_argument("--workloads", default="Overhead,Latency")
     parser.add_argument("--runners", default="vstest,mtp,exe")
     parser.add_argument("--modes", default="seq,par4")
@@ -106,8 +112,10 @@ def main() -> None:
     parser.add_argument("--out", default="results")
     args = parser.parse_args()
 
+    # A framework that has no build for a runner (TUnit: no VSTest) is skipped for it.
     variants = [(w, f, r, m) for w in args.workloads.split(",") for f in args.frameworks.split(",")
-                for r in args.runners.split(",") for m in args.modes.split(",")]
+                for r in args.runners.split(",") for m in args.modes.split(",")
+                if (ROOT / f"Bench.{f}.{w}.{'VSTest' if r == 'vstest' else 'MTP'}").is_dir()]
     samples: dict[tuple, list[dict]] = {v: [] for v in variants}
     rounds = args.warmup + args.runs
     for r in range(rounds):
@@ -159,14 +167,15 @@ def markdown(meta: dict, results: list[dict]) -> str:
             rows.append(row + " |")
         return rows
 
-    # Latency: 10 classes x 10 tests x 50 ms, classes in parallel at most 4 at a time.
-    expected = {"seq": 5.0, "par4": 1.5}
+    # Latency: 100 tests x 50 ms = 5 s of waiting. With w workers nothing can finish before 5/w s;
+    # handing out whole classes (10 tests) to 4 workers takes 3 waves, 1.5 s. Allow 25% above that.
+    bounds = {"seq": (5.0, 6.25), "par4": (1.25, 1.875)}
     checks = []
     for r in results:
-        if r["workload"] == "Latency" and r["mode"] in expected:
-            got, want = r["summary"]["execution"]["median"], expected[r["mode"]]
-            ok = want <= got <= want * 1.25
-            checks.append(f"{'✅' if ok else '❌'} {r['framework']} {r['runner']} {r['mode']}: execution {got:.2f}s, expected {want:.1f}–{want * 1.25:.2f}s")
+        if r["workload"] == "Latency" and r["mode"] in bounds:
+            got, (low, high) = r["summary"]["execution"]["median"], bounds[r["mode"]]
+            ok = low <= got <= high
+            checks.append(f"{'✅' if ok else '❌'} {r['framework']} {r['runner']} {r['mode']}: execution {got:.2f}s, expected {low:.2f}–{high:.2f}s")
 
     lines = ["# Test framework benchmark", "",
              f"{meta['runs']} runs after {meta['warmup']} warm-up rounds, variants round-robin. "

@@ -4,8 +4,14 @@
   <Project Path="Bench.NUnit.Latency.VSTest/Bench.NUnit.Latency.VSTest.csproj" />
   <Project Path="Bench.XUnit.Overhead.VSTest/Bench.XUnit.Overhead.VSTest.csproj" />
   <Project Path="Bench.XUnit.Latency.VSTest/Bench.XUnit.Latency.VSTest.csproj" />
+  <Project Path="Bench.MSTest.Overhead.VSTest/Bench.MSTest.Overhead.VSTest.csproj" />
+  <Project Path="Bench.MSTest.Latency.VSTest/Bench.MSTest.Latency.VSTest.csproj" />
   <Project Path="Bench.NUnit.Overhead.MTP/Bench.NUnit.Overhead.MTP.csproj" />
   <Project Path="Bench.NUnit.Latency.MTP/Bench.NUnit.Latency.MTP.csproj" />
   <Project Path="Bench.XUnit.Overhead.MTP/Bench.XUnit.Overhead.MTP.csproj" />
   <Project Path="Bench.XUnit.Latency.MTP/Bench.XUnit.Latency.MTP.csproj" />
+  <Project Path="Bench.MSTest.Overhead.MTP/Bench.MSTest.Overhead.MTP.csproj" />
+  <Project Path="Bench.MSTest.Latency.MTP/Bench.MSTest.Latency.MTP.csproj" />
+  <Project Path="Bench.TUnit.Overhead.MTP/Bench.TUnit.Overhead.MTP.csproj" />
+  <Project Path="Bench.TUnit.Latency.MTP/Bench.TUnit.Latency.MTP.csproj" />
 </Solution>

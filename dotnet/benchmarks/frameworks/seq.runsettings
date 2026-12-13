@@ -4,6 +4,12 @@
   <NUnit>
     <NumberOfTestWorkers>1</NumberOfTestWorkers>
   </NUnit>
+  <MSTest>
+    <Parallelize>
+      <Workers>1</Workers>
+      <Scope>ClassLevel</Scope>
+    </Parallelize>
+  </MSTest>
   <xUnit>
     <MaxParallelThreads>1</MaxParallelThreads>
   </xUnit>
