@@ -42,7 +42,10 @@ there only to show that.
 
 ## For this repository
 
-The API tests compare whole bookings with `ShouldBe(expected)` (for example `ApiTestBase.ShouldBeStoredAsync`).
-On a mismatch that gives two long one-line dumps, and the reader has to find the difference by eye, in every library.
-Moving to `ShouldBeEquivalentTo` names the first wrong field. Listing all of them needs FluentAssertions 7. Switching
-libraries for that one gain is not worth it while each booking has six fields.
+The API tests compared whole bookings with `ShouldBe(expected)`, which on a mismatch gives two long one-line dumps
+and leaves the reader to find the difference. They now use `ShouldBeEquivalentTo`, which names the first wrong field.
+For `Booking` it is as strict as the record's `Equals`: a nested date, `null` versus an empty string, letter case and
+the deposit flag all still fail, and `150m` equals `150.00m` in both.
+
+Listing every wrong field at once would need FluentAssertions 7. Switching libraries for that one gain is not worth it
+while each booking has six fields.

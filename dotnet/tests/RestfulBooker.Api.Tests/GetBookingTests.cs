@@ -19,7 +19,7 @@ public sealed class GetBookingTests : ApiTestBase
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.MediaType.ShouldBe(MediaTypes.Json);
-        response.As<Booking>().ShouldBe(created.Booking);
+        response.As<Booking>().ShouldBeEquivalentTo(created.Booking);
     }
 
     [Test]
@@ -32,7 +32,7 @@ public sealed class GetBookingTests : ApiTestBase
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var root = XDocument.Parse(response.Body).Root!;
         root.Name.LocalName.ShouldBe("booking");
-        CreateBookingTests.FromXml(root).ShouldBe(created.Booking);
+        CreateBookingTests.FromXml(root).ShouldBeEquivalentTo(created.Booking);
     }
 
     [Test]

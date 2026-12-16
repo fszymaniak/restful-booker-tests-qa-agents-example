@@ -18,7 +18,7 @@ public sealed class UpdateBookingTests : ApiTestBase
         var response = await Api.UpdateBookingAsync(created.Bookingid, replacement, await AuthAsync(authKind));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        response.As<Booking>().ShouldBe(replacement);
+        response.As<Booking>().ShouldBeEquivalentTo(replacement);
         await ShouldBeStoredAsync(created.Bookingid, replacement);
     }
 
@@ -44,7 +44,7 @@ public sealed class UpdateBookingTests : ApiTestBase
             CreateBookingTests.ToXml(replacement), MediaTypes.TextXml, MediaTypes.Xml, BasicAuth);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, response.ToString());
-        CreateBookingTests.FromXml(System.Xml.Linq.XDocument.Parse(response.Body).Root!).ShouldBe(replacement);
+        CreateBookingTests.FromXml(System.Xml.Linq.XDocument.Parse(response.Body).Root!).ShouldBeEquivalentTo(replacement);
         await ShouldBeStoredAsync(created.Bookingid, replacement);
     }
 

@@ -44,7 +44,7 @@ public abstract class ApiTestBase
     {
         var response = await Api.GetBookingAsync(bookingId);
         response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, response.ToString());
-        response.As<Booking>().ShouldBe(expected);
+        response.As<Booking>().ShouldBeEquivalentTo(expected);
     }
 
     /// <summary>Ids of bookings with this last name; tests give every booking a unique one.</summary>

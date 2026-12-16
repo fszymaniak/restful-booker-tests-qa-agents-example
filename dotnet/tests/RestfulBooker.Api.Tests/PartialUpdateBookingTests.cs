@@ -19,7 +19,7 @@ public sealed class PartialUpdateBookingTests : ApiTestBase
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var expected = created.Booking with { Firstname = "Patched", Totalprice = 42 };
-        response.As<Booking>().ShouldBe(expected);
+        response.As<Booking>().ShouldBeEquivalentTo(expected);
         await ShouldBeStoredAsync(created.Bookingid, expected);
     }
 
@@ -34,7 +34,7 @@ public sealed class PartialUpdateBookingTests : ApiTestBase
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var expected = created.Booking with { Bookingdates = newDates };
-        response.As<Booking>().ShouldBe(expected);
+        response.As<Booking>().ShouldBeEquivalentTo(expected);
         await ShouldBeStoredAsync(created.Bookingid, expected);
     }
 
