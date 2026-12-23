@@ -18,3 +18,8 @@ __pycache__/
 
 .DS_Store
 mutation-results/
+
+# TypeScript / Playwright Test
+typescript/test-results/
+typescript/playwright-report/
+typescript/blob-report/

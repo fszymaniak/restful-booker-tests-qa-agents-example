@@ -1,0 +1,167 @@
+name: TypeScript tests
+
+# Lives at the repo root because GitHub only reads workflows from .github/workflows.
+# The path filters keep it scoped to the typescript/ folder.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "typescript/**"
+      - "sut/**"
+      - ".github/workflows/typescript-tests.yml"
+  pull_request:
+    paths:
+      - "typescript/**"
+      - "sut/**"
+      - ".github/workflows/typescript-tests.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "local: pinned containers from sut/ (deterministic). public: the live demos (shows upstream changes and fixes)."
+        type: choice
+        options: [local, public]
+        default: local
+      suite:
+        description: Which suite to run
+        type: choice
+        options: [all, api, ui]
+        default: all
+      grep:
+        description: "Optional Playwright --grep, e.g. @smoke. Prefix with ! to invert: !@known-bug"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per branch at a time. A new push to a pull request replaces its running
+  # check; runs on main are never cancelled, so every main commit gets a result.
+  group: typescript-tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: typescript
+
+env:
+  # Pushes and pull requests always test the local containers; only a manual run can pick the public demos.
+  TARGET: ${{ inputs.target || 'local' }}
+  GREP: ${{ inputs.grep }}
+
+jobs:
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.nvmrc
+          cache: npm
+          cache-dependency-path: typescript/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+  api-tests:
+    name: API tests
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.nvmrc
+          cache: npm
+          cache-dependency-path: typescript/package-lock.json
+
+      - run: npm ci
+
+      - name: Show target
+        run: echo "Systems under test - **$TARGET** (local = pinned containers from sut/, public = live demos)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Start restful-booker (local target)
+        if: env.TARGET == 'local'
+        working-directory: .
+        run: |
+          docker compose -f sut/docker-compose.yml up -d --wait restful-booker
+          echo "RESTFUL_BOOKER_API_URL=http://localhost:3001" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: |
+          args=(--project=api)
+          if [[ "$GREP" == '!'* ]]; then args+=(--grep-invert "${GREP#!}"); elif [[ -n "$GREP" ]]; then args+=(--grep "$GREP"); fi
+          npx playwright test "${args[@]}"
+
+      - name: Container logs
+        if: ${{ failure() && env.TARGET == 'local' }}
+        working-directory: .
+        run: docker compose -f sut/docker-compose.yml logs --no-color --tail 200
+
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: typescript-api-report
+          path: |
+            typescript/playwright-report
+            typescript/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  ui-tests:
+    name: UI tests (Playwright)
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.nvmrc
+          cache: npm
+          cache-dependency-path: typescript/package-lock.json
+
+      - run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Show target
+        run: echo "Systems under test - **$TARGET** (local = pinned containers from sut/, public = live demos)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Start restful-booker-platform (local target)
+        if: env.TARGET == 'local'
+        working-directory: .
+        run: |
+          docker compose -f sut/docker-compose.yml up -d --wait rbp-assets
+          echo "RESTFUL_BOOKER_UI_URL=http://localhost:8080" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: |
+          args=(--project=ui)
+          if [[ "$GREP" == '!'* ]]; then args+=(--grep-invert "${GREP#!}"); elif [[ -n "$GREP" ]]; then args+=(--grep "$GREP"); fi
+          npx playwright test "${args[@]}"
+
+      - name: Container logs
+        if: ${{ failure() && env.TARGET == 'local' }}
+        working-directory: .
+        run: docker compose -f sut/docker-compose.yml logs --no-color --tail 200
+
+      - name: Upload report and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: typescript-ui-report
+          path: |
+            typescript/playwright-report
+            typescript/test-results
+          if-no-files-found: ignore
+          retention-days: 14
