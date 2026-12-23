@@ -1,13 +1,19 @@
 import { test as base } from '@playwright/test';
-import { RestfulBookerApi, type Credentials } from './client.ts';
+import { RestfulBookerApi, type Auth, type Credentials } from './client.ts';
 import type { Booking, CreatedBooking } from './schemas.ts';
 import { settings } from '../settings.ts';
+
+/** The two ways the API accepts for writes; tests of a write run once for each. */
+export const authMethods = ['token cookie', 'basic auth'] as const;
+export type AuthMethod = (typeof authMethods)[number];
 
 interface ApiFixtures {
   api: RestfulBookerApi;
   admin: Credentials;
   /** Admin token for this test. */
   token: string;
+  /** Valid admin auth of the given kind (a fresh token for 'token cookie'). */
+  adminAuth: (method: AuthMethod) => Promise<Auth>;
   /** Creates bookings through the API and deletes them after the test. */
   createBooking: (booking: Booking) => Promise<CreatedBooking>;
 }
@@ -23,6 +29,10 @@ export const test = base.extend<ApiFixtures>({
 
   token: async ({ api, admin }, use) => {
     await use(await api.token(admin));
+  },
+
+  adminAuth: async ({ api, admin }, use) => {
+    await use(async method => (method === 'token cookie' ? { token: await api.token(admin) } : { basic: admin }));
   },
 
   createBooking: async ({ api, admin }, use) => {

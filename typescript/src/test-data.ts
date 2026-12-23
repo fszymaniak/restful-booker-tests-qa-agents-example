@@ -34,6 +34,16 @@ export function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Parses yyyy-MM-dd as midnight UTC, the inverse of isoDate. */
+export function parseIsoDate(value: string): Date {
+  return new Date(`${value}T00:00:00Z`);
+}
+
+/** The yyyy-MM-dd date `days` away from another yyyy-MM-dd date. */
+export function shiftIsoDate(value: string, days: number): string {
+  return isoDate(addDays(parseIsoDate(value), days));
+}
+
 export function addDays(date: Date, days: number): Date {
   const result = new Date(date);
   result.setUTCDate(result.getUTCDate() + days);

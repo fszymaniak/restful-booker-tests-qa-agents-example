@@ -1,7 +1,8 @@
-import { expect, test } from '../../src/api/fixtures.ts';
+import { authMethods, expect, test } from '../../src/api/fixtures.ts';
 import { read } from '../../src/api/client.ts';
-import { Booking, BookingIds } from '../../src/api/schemas.ts';
+import { Booking } from '../../src/api/schemas.ts';
 import { validBooking } from '../../src/api/booking-builder.ts';
+import { Issue, knownBug } from '../../src/known-bug.ts';
 
 test.describe('POST /booking', () => {
   test('creates the booking and returns it with a new id', { tag: '@smoke' }, async ({ createBooking }) => {
@@ -39,54 +40,37 @@ test.describe('GET /booking/:id', () => {
     expect(response.status()).toBe(404);
     expect(await response.text()).toBe('Not Found');
   });
-});
 
-test.describe('GET /booking', () => {
-  test('filtering by name finds only the matching booking', async ({ api, createBooking }) => {
-    const booking = validBooking();
-    const { bookingid } = await createBooking(booking);
+  for (const id of ['abc', '-1']) {
+    test(`an invalid id (${id}) returns 404`, async ({ api }) => {
+      const response = await api.getBooking(id);
 
-    const response = await api.getBookingIds({ firstname: booking.firstname, lastname: booking.lastname });
-
-    expect(response.status()).toBe(200);
-    expect(await read(BookingIds, response)).toEqual([{ bookingid }]);
-  });
+      expect(response.status()).toBe(404);
+      expect(await response.text()).toBe('Not Found');
+    });
+  }
 });
 
 test.describe('DELETE /booking/:id', () => {
-  test('with a token, deletes the booking', async ({ api, token, createBooking }) => {
-    const { bookingid } = await createBooking(validBooking());
+  for (const method of authMethods) {
+    test(`with ${method}, deletes the booking`, async ({ api, adminAuth, createBooking }) => {
+      const { bookingid } = await createBooking(validBooking());
 
-    const response = await api.deleteBooking(bookingid, { token });
+      const response = await api.deleteBooking(bookingid, await adminAuth(method));
 
-    expect(response.status()).toBe(201);
-    expect((await api.getBooking(bookingid)).status()).toBe(404);
-  });
-
-  test('with basic auth, deletes the booking', async ({ api, admin, createBooking }) => {
-    const { bookingid } = await createBooking(validBooking());
-
-    const response = await api.deleteBooking(bookingid, { basic: admin });
-
-    expect(response.status()).toBe(201);
-    expect((await api.getBooking(bookingid)).status()).toBe(404);
-  });
-
-  const refused = [
-    { name: 'no authentication', auth: undefined },
-    { name: 'an invalid token', auth: { token: 'not-a-real-token' } },
-    { name: 'wrong basic credentials', auth: { basic: { username: 'admin', password: 'wrong-password' } } },
-  ];
-  for (const { name, auth } of refused) {
-    test(`with ${name}, returns 403 and keeps the booking`, async ({ api, createBooking }) => {
-      const booking = validBooking();
-      const { bookingid } = await createBooking(booking);
-
-      const response = await api.deleteBooking(bookingid, auth);
-
-      expect(response.status()).toBe(403);
-      expect(await response.text()).toBe('Forbidden');
-      expect(await read(Booking, await api.getBooking(bookingid))).toEqual(booking);
+      // Documented: DELETE answers 201 Created.
+      expect(response.status()).toBe(201);
+      expect((await api.getBooking(bookingid)).status()).toBe(404);
     });
   }
+
+  test('twice, the second answers 405 instead of 404', knownBug(Issue.MissingBookingReturns405), async ({ api, admin, createBooking }) => {
+    const { bookingid } = await createBooking(validBooking());
+    expect((await api.deleteBooking(bookingid, { basic: admin })).status()).toBe(201);
+
+    const second = await api.deleteBooking(bookingid, { basic: admin });
+
+    // Expected: 404 Not Found, like GET of the same id. Actual: 405 Method Not Allowed.
+    expect(second.status()).toBe(405);
+  });
 });

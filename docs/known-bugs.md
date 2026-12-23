@@ -55,6 +55,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 **Tests (.NET):** `GetBookingIdsTests.GetBookingIds_ByCheckinEqualToBookingCheckin_ExcludesBooking_InsteadOfIncluding`
 
+**Tests (TypeScript):** `tests/api/booking-ids.spec.ts` › `GET /booking › checkin filter › on the checkin day excludes the booking instead of including it`
+
 ### 2. GET /booking?checkout= applies <= instead of the documented >=
 
 **System:** restful-booker API, `GET /booking`
@@ -73,6 +75,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 **Tests (.NET):** `GetBookingIdsTests.GetBookingIds_ByCheckout_AppliesLessOrEqual_InsteadOfGreaterOrEqual`
 
+**Tests (TypeScript):** `tests/api/booking-ids.spec.ts` › `GET /booking › checkout filter › applies <= instead of the documented >=`
+
 ### 3. GET /booking with an invalid date filter returns 500
 
 **System:** restful-booker API, `GET /booking`
@@ -88,6 +92,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 **Actual:** `500 Internal Server Error`.
 
 **Tests (.NET):** `GetBookingIdsTests.GetBookingIds_WithInvalidDateFilter_Returns500_InsteadOf400`
+
+**Tests (TypeScript):** `tests/api/booking-ids.spec.ts` › `GET /booking › an invalid date filter returns 500 instead of 400`
 
 ### 4. POST /booking with missing required fields returns 500
 
@@ -201,6 +207,8 @@ With valid auth: `PUT /booking/2147483647`, `PATCH /booking/2147483647`, or `DEL
 **Actual:** `405 Method Not Allowed` — which wrongly says the method is not supported.
 
 **Tests (.NET):** `UpdateBookingTests.UpdateBooking_ThatDoesNotExist_Returns405_InsteadOf404, PartialUpdateBookingTests.PartialUpdate_ThatDoesNotExist_Returns405_InsteadOf404, DeleteBookingTests.DeleteBooking_Twice_SecondReturns405_InsteadOf404`
+
+**Tests (TypeScript):** `tests/api/update-booking.spec.ts`, `tests/api/partial-update-booking.spec.ts` › `… of a booking that does not exist, returns 405 instead of 404`; `tests/api/booking.spec.ts` › `DELETE /booking/:id › twice, the second answers 405 instead of 404`
 
 ### 11. POST /auth with bad credentials returns 200 OK
 
