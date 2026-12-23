@@ -16,13 +16,14 @@ One folder per language and stack, each self-contained, each with its own CI wor
 ```
 .
 ├── .github/workflows/
-│   └── dotnet-tests.yml     # runs when dotnet/** changes, or on demand
+│   ├── dotnet-tests.yml     # runs when dotnet/** changes, or on demand
+│   └── typescript-tests.yml # runs when typescript/** changes, or on demand
 ├── docs/
 │   └── known-bugs.md        # defects found in the systems under test (shared by all stacks)
 ├── sut/
 │   └── docker-compose.yml   # pinned local copies of both systems under test (shared by all stacks)
 ├── dotnet/                  # C# / NUnit / Playwright for .NET     → see dotnet/README.md
-├── typescript/              # planned
+├── typescript/              # TypeScript / Playwright Test      → see typescript/README.md
 └── python/                  # planned
 ```
 
@@ -30,7 +31,7 @@ GitHub only reads workflows from `.github/workflows/` at the repository root, so
 
 ## Known bugs
 
-Both demos have real defects. Each one is a GitHub issue labelled `known-bug`, and the tests that pin it down carry the `KnownBug` category. See [docs/known-bugs.md](docs/known-bugs.md) for what they are and how the tests treat them.
+Both demos have real defects. Each one is a GitHub issue labelled `known-bug`, and the tests that pin it down carry the `KnownBug` category (.NET) or the `@known-bug` tag (TypeScript). See [docs/known-bugs.md](docs/known-bugs.md) for what they are and how the tests treat them.
 
 ## Where the tests run
 

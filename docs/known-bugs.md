@@ -10,7 +10,7 @@ They are tracked as GitHub issues with the `known-bug` label. These are bugs in 
 
 A test for a known bug asserts the **current, wrong** behaviour and carries the `KnownBug` category plus a link to its issue. Where it makes sense, the same test also checks the part that works (a control), so the pin cannot pass for the wrong reason. It stays green while the bug exists and turns **red when the bug is fixed**. A red KnownBug test therefore means: close the issue and rewrite the test to expect the correct behaviour.
 
-Run or skip them with a test filter, e.g. `dotnet test --filter TestCategory!=KnownBug`.
+Run or skip them with a test filter, e.g. `dotnet test --filter TestCategory!=KnownBug` or `npx playwright test --grep-invert @known-bug`.
 
 Behaviour that looks odd but is **documented** is not listed here and is tested as correct: `GET /ping` and `DELETE /booking/:id` answering `201 Created`.
 
@@ -218,6 +218,8 @@ With valid auth: `PUT /booking/2147483647`, `PATCH /booking/2147483647`, or `DEL
 
 **Tests (.NET):** `AuthTests.CreateToken_WithWrongPassword_Returns200WithReason_InsteadOf401 (+ unknown user, empty credentials)`
 
+**Tests (TypeScript):** `tests/api/auth.spec.ts` › `POST /auth › wrong password returns 200 with a reason instead of 401 (+ unknown user, empty credentials)`
+
 ### 12. POST /booking with Content-Type "text/xml; charset=utf-8" returns 500
 
 **System:** restful-booker API, `POST /booking`
@@ -298,6 +300,8 @@ Open `https://automationintesting.online/reservation/1?checkin=<d>&checkout=<d+1
 **Actual:** "£100 x 1 nights".
 
 **Tests (.NET):** `ReservationTests.PriceSummary_ForOneNight_SaysNights_InsteadOfNight (UI)`
+
+**Tests (TypeScript):** `tests/ui/reservation.spec.ts` › `price summary › for one night, says "1 nights" instead of "1 night"`
 
 ### 18. Booking dates that are already taken crashes the reservation page
 
