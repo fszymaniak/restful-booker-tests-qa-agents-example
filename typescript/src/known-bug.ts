@@ -4,6 +4,10 @@ const issues = 'https://github.com/fszymaniak/restful-booker-tests-qa-agents-exa
 
 /** Issue numbers of docs/known-bugs.md that the TypeScript suites pin down. */
 export const Issue = {
+  CheckinFilterExcludesSameDay: 1,
+  CheckoutFilterIsInverted: 2,
+  InvalidDateFilterReturns500: 3,
+  MissingBookingReturns405: 10,
   BadCredentialsReturn200: 11,
   OneNightLabel: 17,
 } as const;
