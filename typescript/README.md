@@ -12,7 +12,7 @@ typescript/
 │   ├── test-data.ts       # unique tags, random names, future stays
 │   ├── known-bug.ts       # knownBug(issue): @known-bug tag + link to the issue in the report
 │   ├── api/               # client over APIRequestContext, zod schemas, fixtures with clean-up
-│   └── ui/                # page objects
+│   └── ui/                # page objects: home, reservation, admin (login, rooms, inbox)
 └── tests/
     ├── api/
     └── ui/
@@ -55,6 +55,7 @@ npm run typecheck
 |---|---|
 | project `api` / `ui` | which suite |
 | `@smoke` | small, fast set covering the main happy paths |
+| `@e2e` | end-to-end flows across pages: booking a room, admin rooms, contact message to the admin inbox |
 | `@known-bug` | pins a known defect; the report links its issue. See [../docs/known-bugs.md](../docs/known-bugs.md) |
 
 ## Configuration

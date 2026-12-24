@@ -10,6 +10,7 @@ export const Issue = {
   MissingBookingReturns405: 10,
   BadCredentialsReturn200: 11,
   OneNightLabel: 17,
+  DoubleBookingCrashesPage: 18,
 } as const;
 
 /**

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { AdminLoginPage, AdminMessagesPage } from '../../src/ui/admin-pages.ts';
 import { HomePage, randomContactMessage } from '../../src/ui/home-page.ts';
 
 test.describe('contact form', () => {
@@ -38,5 +39,21 @@ test.describe('contact form', () => {
 
     await expect(home.contactAlerts).toContainText('Message must be between 20 and 2000 characters.');
     await expect(home.contactSection).not.toContainText('Thanks for getting in touch');
+  });
+
+  test('a sent message appears in the admin inbox', { tag: '@e2e' }, async ({ page }) => {
+    const home = await new HomePage(page).open();
+    const message = randomContactMessage();
+    await home.sendMessage(message);
+    await expect(home.contactSection).toContainText('Thanks for getting in touch');
+
+    await new AdminLoginPage(page).loginAsAdmin();
+    const inbox = await new AdminMessagesPage(page).open();
+
+    await expect(inbox.messageFrom(message.name)).toContainText(message.subject);
+
+    // Leave the shared inbox as we found it.
+    await inbox.deleteMessageFrom(message.name);
+    await expect(inbox.messageFrom(message.name)).toHaveCount(0);
   });
 });
