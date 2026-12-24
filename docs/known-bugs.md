@@ -111,6 +111,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithOnlyFirstname_Returns500_InsteadOf400, CreateBooking_WithEmptyObject_Returns500_InsteadOf400, CreateBooking_WithoutBookingDates_Returns500_InsteadOf400`
 
+**Tests (TypeScript):** `tests/api/create-booking.spec.ts` › `POST /booking, invalid bookings › with only a first name, returns 500 instead of 400` (+ an empty object, no booking dates)
+
 ### 5. POST /booking with Accept: application/x-www-form-urlencoded answers "formurlencoded is not a function", yet stores the booking
 
 **System:** restful-booker API, `POST /booking`
@@ -128,6 +130,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithFormUrlEncodedAccept_ReturnsErrorText_ButStoresTheBooking`
 
+**Tests (TypeScript):** `tests/api/create-booking.spec.ts` › `POST /booking, other request formats › Accept: form-urlencoded answers an error text, yet stores the booking`
+
 ### 6. totalprice with decimals is silently truncated
 
 **System:** restful-booker API, `POST /booking`
@@ -143,6 +147,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 **Actual:** `10` is stored and returned, without any warning.
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithDecimalPrice_TruncatesIt_InsteadOfStoringIt`
+
+**Tests (TypeScript):** `tests/api/create-booking.spec.ts` › `POST /booking, invalid bookings › a decimal price is truncated instead of stored`
 
 ### 7. Non-numeric totalprice is accepted and stored as null
 
@@ -160,6 +166,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithNonNumericPrice_StoresNull_InsteadOfRejecting`
 
+**Tests (TypeScript):** `tests/api/create-booking.spec.ts` › `POST /booking, invalid bookings › a non-numeric price is stored as null instead of rejected`
+
 ### 8. Invalid booking date is accepted and stored as "0NaN-aN-aN"
 
 **System:** restful-booker API, `POST /booking`
@@ -176,6 +184,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithInvalidDate_StoresNaNDate_InsteadOfRejecting`
 
+**Tests (TypeScript):** `tests/api/create-booking.spec.ts` › `POST /booking, invalid bookings › an invalid date is stored as "0NaN-aN-aN" instead of rejected`
+
 ### 9. A booking whose checkout is before its checkin is accepted
 
 **System:** restful-booker API, `POST /booking`
@@ -191,6 +201,8 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 **Actual:** `200 OK`; the booking is stored.
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithCheckoutBeforeCheckin_IsStoredAsSent_InsteadOfRejected`
+
+**Tests (TypeScript):** `tests/api/create-booking.spec.ts` › `POST /booking, invalid bookings › a checkout before the checkin is stored as sent instead of rejected`
 
 ### 10. PUT, PATCH and DELETE on a booking that does not exist return 405 instead of 404
 
@@ -244,6 +256,8 @@ Send the documented XML example body twice: once with `Content-Type: text/xml`, 
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithXmlAndCharsetParameter_Returns500_InsteadOfCreating`
 
+**Tests (TypeScript):** `tests/api/xml.spec.ts` › `POST /booking as XML › with "text/xml; charset=utf-8" returns 500 instead of creating`
+
 ### 14. POST /booking with an unsupported Accept answers 418 I'm a Teapot, yet stores the booking
 
 **System:** restful-booker API, `POST /booking`
@@ -261,6 +275,8 @@ Send the documented XML example body twice: once with `Content-Type: text/xml`, 
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithUnsupportedAccept_Returns418_ButStoresTheBooking`
 
+**Tests (TypeScript):** `tests/api/create-booking.spec.ts` › `POST /booking, other request formats › an unsupported Accept answers 418, yet stores the booking`
+
 ### 15. XML responses are sent with Content-Type text/html
 
 **System:** restful-booker API, `GET/POST /booking (XML)`
@@ -277,6 +293,8 @@ Send the documented XML example body twice: once with `Content-Type: text/xml`, 
 
 **Tests (.NET):** `GetBookingTests.GetBooking_AsXml_IsLabelledTextHtml_InsteadOfXml`
 
+**Tests (TypeScript):** `tests/api/xml.spec.ts` › `XML responses › of GET and POST are labelled text/html instead of XML`
+
 ### 16. depositpaid=false sent as XML is stored as true
 
 **System:** restful-booker API, `POST /booking (XML)`
@@ -292,6 +310,8 @@ Send the documented XML example body twice: once with `Content-Type: text/xml`, 
 **Actual:** It is stored with `"depositpaid": true`. Every XML value becomes true.
 
 **Tests (.NET):** `CreateBookingTests.CreateBooking_WithXmlDepositPaidFalse_StoresTrue_InsteadOfFalse`
+
+**Tests (TypeScript):** `tests/api/xml.spec.ts` › `POST /booking as XML › depositpaid=false is stored as true`
 
 ### 17. Price summary for a one-night stay reads "1 nights"
 
@@ -327,3 +347,5 @@ Open `https://automationintesting.online/reservation/1?checkin=<d>&checkout=<d+1
 **Actual:** The backend correctly answers `409 {"error":"Failed to create booking"}`, but the page throws `Cannot read properties of undefined (reading 'length')` and shows "This page couldn't load".
 
 **Tests (.NET):** `ReservationTests.ReserveRoom_ForDatesAlreadyBooked_IsRefused_ButThePageCrashes (UI)`
+
+**Tests (TypeScript):** `tests/ui/reservation.spec.ts` › `booking a room › for dates already booked, is refused by the backend but crashes the page`
