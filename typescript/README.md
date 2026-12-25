@@ -11,7 +11,7 @@ typescript/
 │   ├── settings.ts        # environment variables with public defaults (same names as the .NET suites)
 │   ├── test-data.ts       # unique tags, random names, future stays
 │   ├── known-bug.ts       # knownBug(issue): @known-bug tag + link to the issue in the report
-│   ├── api/               # client over APIRequestContext, zod schemas, fixtures with clean-up
+│   ├── api/               # client over APIRequestContext, zod schemas, minimal XML, fixtures with clean-up
 │   └── ui/                # page objects: home, reservation, admin (login, rooms, inbox)
 └── tests/
     ├── api/

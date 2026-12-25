@@ -7,10 +7,21 @@ export const Issue = {
   CheckinFilterExcludesSameDay: 1,
   CheckoutFilterIsInverted: 2,
   InvalidDateFilterReturns500: 3,
+  MissingFieldsReturn500: 4,
+  FormUrlEncodedResponseIsBroken: 5,
+  DecimalPriceIsTruncated: 6,
+  NonNumericPriceStoredAsNull: 7,
+  InvalidDateStoredAsNaN: 8,
+  CheckoutBeforeCheckinAccepted: 9,
   MissingBookingReturns405: 10,
   BadCredentialsReturn200: 11,
+  XmlWithCharsetReturns500: 12,
+  UnsupportedAcceptReturns418ButStores: 14,
+  XmlServedAsTextHtml: 15,
+  XmlDepositPaidFalseStoredAsTrue: 16,
   OneNightLabel: 17,
   DoubleBookingCrashesPage: 18,
+  FormDepositPaidFalseStoredAsTrue: 36,
 } as const;
 
 /**

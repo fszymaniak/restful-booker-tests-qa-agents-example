@@ -7,6 +7,14 @@ export type BookingFilter = Partial<Record<'firstname' | 'lastname' | 'checkin' 
 /** The body of PATCH /booking/:id: any subset of the fields, dates replaced as a whole. */
 export type BookingPatch = Partial<Booking>;
 
+/** Media types the API reads and answers with. */
+export const MediaType = {
+  json: 'application/json',
+  xml: 'application/xml',
+  textXml: 'text/xml',
+  form: 'application/x-www-form-urlencoded',
+} as const;
+
 export interface Credentials {
   username: string;
   password: string;
@@ -53,8 +61,8 @@ export class RestfulBookerApi {
   }
 
   /** A string id reaches the API as it is, e.g. `abc` or `-1`. */
-  getBooking(id: number | string): Promise<APIResponse> {
-    return this.request.get(`/booking/${id}`);
+  getBooking(id: number | string, accept: string = MediaType.json): Promise<APIResponse> {
+    return this.request.get(`/booking/${id}`, { headers: { Accept: accept } });
   }
 
   /** The stored booking, or a failed test if it cannot be read. */
@@ -64,6 +72,11 @@ export class RestfulBookerApi {
 
   createBooking(booking: Booking): Promise<APIResponse> {
     return this.request.post('/booking', { data: booking });
+  }
+
+  /** POST /booking with a body sent exactly as given, for other formats and for bodies the Booking type does not allow. */
+  createBookingRaw(body: string, contentType: string, accept: string = MediaType.json): Promise<APIResponse> {
+    return this.request.post('/booking', { data: body, headers: { 'Content-Type': contentType, Accept: accept } });
   }
 
   async createBookingOrFail(booking: Booking): Promise<CreatedBooking> {
