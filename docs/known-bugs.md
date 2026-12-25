@@ -1,6 +1,6 @@
 # Known bugs of the systems under test
 
-Defects found in [restful-booker](https://restful-booker.herokuapp.com/apidoc/index.html) (API) and [restful-booker-platform](https://automationintesting.online) (UI) while writing these suites. Each was reproduced against the live services (#1–#12 on 2026-12-05, #5 re-diagnosed and #14–#18 found in the follow-up review).
+Defects found in [restful-booker](https://restful-booker.herokuapp.com/apidoc/index.html) (API) and [restful-booker-platform](https://automationintesting.online) (UI) while writing these suites. Each was reproduced against the live services (#1–#12 on 2026-12-05, #5 re-diagnosed and #14–#18 found in the follow-up review, #36 on 2026-12-24 while porting the API tests to TypeScript).
 
 The pinned local containers from `sut/` reproduce all of them too: every KnownBug test passes against them (checked 2026-12-05).
 
@@ -35,6 +35,7 @@ Behaviour that looks odd but is **documented** is not listed here and is tested 
 | [16](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/16) | restful-booker API | `POST /booking (XML)` | depositpaid=false sent as XML is stored as true |
 | [17](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/17) | restful-booker-platform UI | `/reservation/{id} price summary` | Price summary for a one-night stay reads "1 nights" |
 | [18](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/18) | restful-booker-platform UI | `/reservation/{id} booking form` | Booking dates that are already taken crashes the reservation page |
+| [36](https://github.com/fszymaniak/restful-booker-tests-qa-agents-example/issues/36) | restful-booker API | `POST /booking (form-urlencoded)` | depositpaid=false sent as a form-urlencoded body is stored as true |
 
 ## Details
 
@@ -349,3 +350,21 @@ Open `https://automationintesting.online/reservation/1?checkin=<d>&checkout=<d+1
 **Tests (.NET):** `ReservationTests.ReserveRoom_ForDatesAlreadyBooked_IsRefused_ButThePageCrashes (UI)`
 
 **Tests (TypeScript):** `tests/ui/reservation.spec.ts` › `booking a room › for dates already booked, is refused by the backend but crashes the page`
+
+### 36. depositpaid=false sent as a form-urlencoded body is stored as true
+
+**System:** restful-booker API, `POST /booking (form-urlencoded)`
+
+**Documentation:** `depositpaid` is a Boolean; CreateBooking documents URL-encoded request bodies.
+
+**Steps:**
+
+`POST /booking` with `Content-Type: application/x-www-form-urlencoded`, `Accept: application/json` and `depositpaid=false` (also `0`).
+
+**Expected:** The booking is stored with `"depositpaid": false`, as it is when the same booking is sent as JSON.
+
+**Actual:** It is stored with `"depositpaid": true`. Same symptom as #16 (XML): the value arrives as text and every non-empty value becomes true.
+
+**Tests (.NET):** not pinned yet.
+
+**Tests (TypeScript):** `tests/api/create-booking.spec.ts` › `POST /booking, other request formats › a form-urlencoded body with depositpaid=false is stored as true`

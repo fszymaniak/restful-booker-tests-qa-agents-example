@@ -21,6 +21,7 @@ export const Issue = {
   XmlDepositPaidFalseStoredAsTrue: 16,
   OneNightLabel: 17,
   DoubleBookingCrashesPage: 18,
+  FormDepositPaidFalseStoredAsTrue: 36,
 } as const;
 
 /**

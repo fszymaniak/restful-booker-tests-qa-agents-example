@@ -28,7 +28,7 @@ function createdWith<T extends z.ZodRawShape>(booking: T) {
 
 test.describe('POST /booking, other request formats', () => {
   test('a form-urlencoded body with Accept: JSON stores the booking', async ({ api, trackBooking }) => {
-    // depositpaid=true on purpose: like XML, a form sends it as text and every value is stored as true.
+    // depositpaid=true on purpose: false is broken in forms (known bug #36, pinned below).
     const booking = validBooking();
 
     const response = await api.createBookingRaw(toForm(booking), MediaType.form);
@@ -38,6 +38,22 @@ test.describe('POST /booking, other request formats', () => {
     trackBooking(bookingid);
     expect(await api.bookingOrFail(bookingid)).toEqual(booking);
   });
+
+  test(
+    'a form-urlencoded body with depositpaid=false is stored as true',
+    knownBug(Issue.FormDepositPaidFalseStoredAsTrue),
+    async ({ api, trackBooking }) => {
+      const booking = validBooking({ depositpaid: false });
+
+      const response = await api.createBookingRaw(toForm(booking), MediaType.form);
+
+      expect(response.status()).toBe(200);
+      const { bookingid } = await read(CreatedBooking, response);
+      trackBooking(bookingid);
+      // Expected: stored as false, like the same booking sent as JSON. Actual: like XML (#16), every value becomes true.
+      expect(await api.bookingOrFail(bookingid)).toEqual({ ...booking, depositpaid: true });
+    },
+  );
 
   test('malformed JSON returns 400', async ({ api }) => {
     const response = await api.createBookingRaw('{not json', MediaType.json);
