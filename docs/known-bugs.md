@@ -365,6 +365,6 @@ Open `https://automationintesting.online/reservation/1?checkin=<d>&checkout=<d+1
 
 **Actual:** It is stored with `"depositpaid": true`. Same symptom as #16 (XML): the value arrives as text and every non-empty value becomes true.
 
-**Tests (.NET):** not pinned yet.
+**Tests (.NET):** `CreateBookingTests.CreateBooking_WithFormUrlEncodedDepositPaidFalse_StoresTrue_InsteadOfFalse`
 
 **Tests (TypeScript):** `tests/api/create-booking.spec.ts` › `POST /booking, other request formats › a form-urlencoded body with depositpaid=false is stored as true`

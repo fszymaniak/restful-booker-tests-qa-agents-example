@@ -78,7 +78,8 @@ public sealed class CreateBookingTests : ApiTestBase
     [Test]
     public async Task CreateBooking_WithFormUrlEncodedBody_AndJsonAccept_StoresTheBooking()
     {
-        var booking = BookingBuilder.Valid() with { Additionalneeds = null };
+        // depositpaid=true on purpose: false is broken in forms, see the KnownBug test below.
+        var booking = BookingBuilder.Valid() with { Depositpaid = true, Additionalneeds = null };
 
         var response = await Api.SendRawAsync(HttpMethod.Post, "booking", ToForm(booking), MediaTypes.FormUrlEncoded, MediaTypes.Json);
 
@@ -86,6 +87,21 @@ public sealed class CreateBookingTests : ApiTestBase
         var created = response.As<CreatedBooking>();
         Track(created.Bookingid);
         await ShouldBeStoredAsync(created.Bookingid, booking);
+    }
+
+    [Test]
+    [KnownBug(Issues.FormDepositPaidFalseStoredAsTrue)]
+    [Description("In a form-urlencoded body depositpaid=false is stored as true, as in XML (#16). The same value in JSON is stored correctly.")]
+    public async Task CreateBooking_WithFormUrlEncodedDepositPaidFalse_StoresTrue_InsteadOfFalse()
+    {
+        var booking = BookingBuilder.Valid() with { Depositpaid = false, Additionalneeds = null };
+
+        var response = await Api.SendRawAsync(HttpMethod.Post, "booking", ToForm(booking), MediaTypes.FormUrlEncoded, MediaTypes.Json);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, response.ToString());
+        var created = response.As<CreatedBooking>();
+        Track(created.Bookingid);
+        await ShouldBeStoredAsync(created.Bookingid, booking with { Depositpaid = true });
     }
 
     [Test]

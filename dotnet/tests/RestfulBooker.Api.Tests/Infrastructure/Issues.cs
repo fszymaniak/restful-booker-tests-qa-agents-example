@@ -18,4 +18,5 @@ internal static class Issues
     public const int UnsupportedAcceptReturns418ButStores = 14;
     public const int XmlServedAsTextHtml = 15;
     public const int XmlDepositPaidFalseStoredAsTrue = 16;
+    public const int FormDepositPaidFalseStoredAsTrue = 36;
 }
