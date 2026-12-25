@@ -49,6 +49,7 @@ public sealed class WriteAuthorizationTests : ApiTestBase
         };
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.Body.ShouldBe("Forbidden");
         await ShouldBeStoredAsync(created.Bookingid, created.Booking);
     }
 }

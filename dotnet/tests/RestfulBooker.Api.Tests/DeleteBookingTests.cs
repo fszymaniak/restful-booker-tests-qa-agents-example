@@ -18,6 +18,7 @@ public sealed class DeleteBookingTests : ApiTestBase
         var response = await Api.DeleteBookingAsync(created.Bookingid, await AuthAsync(authKind));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        response.Body.ShouldBe("Created");
         (await Api.GetBookingAsync(created.Bookingid)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
@@ -31,5 +32,6 @@ public sealed class DeleteBookingTests : ApiTestBase
         var second = await Api.DeleteBookingAsync(created.Bookingid, BasicAuth);
 
         second.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+        second.Body.ShouldBe("Method Not Allowed");
     }
 }

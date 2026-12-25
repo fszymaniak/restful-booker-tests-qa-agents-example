@@ -74,5 +74,6 @@ public sealed class PartialUpdateBookingTests : ApiTestBase
         var response = await Api.PartialUpdateBookingAsync(int.MaxValue, new { firstname = "Ghost" }, BasicAuth);
 
         response.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+        response.Body.ShouldBe("Method Not Allowed");
     }
 }

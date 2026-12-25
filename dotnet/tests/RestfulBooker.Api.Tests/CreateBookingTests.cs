@@ -94,6 +94,7 @@ public sealed class CreateBookingTests : ApiTestBase
         var response = await Api.SendRawAsync(HttpMethod.Post, "booking", "{not json", MediaTypes.Json, MediaTypes.Json);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.Body.ShouldBe("Bad Request");
     }
 
     [Test]
@@ -123,6 +124,7 @@ public sealed class CreateBookingTests : ApiTestBase
             MediaTypes.Json, "text/plain");
 
         ((int)response.StatusCode).ShouldBe(418);
+        response.Body.ShouldBe("I'm a Teapot");
         var ids = await IdsByLastnameAsync(booking.Lastname);
         ids.ToList().ForEach(Track);
         ids.Length.ShouldBe(1, "the booking is stored even though the response is an error");

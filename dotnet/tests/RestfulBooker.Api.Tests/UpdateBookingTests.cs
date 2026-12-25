@@ -31,6 +31,7 @@ public sealed class UpdateBookingTests : ApiTestBase
             MediaTypes.Json, MediaTypes.Json, BasicAuth);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.Body.ShouldBe("Bad Request");
         await ShouldBeStoredAsync(created.Bookingid, created.Booking);
     }
 
@@ -55,5 +56,6 @@ public sealed class UpdateBookingTests : ApiTestBase
         var response = await Api.UpdateBookingAsync(int.MaxValue, BookingBuilder.Valid(), BasicAuth);
 
         response.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+        response.Body.ShouldBe("Method Not Allowed");
     }
 }
