@@ -208,9 +208,12 @@ public static class GeneratedMutants
         }
 
         var segments = PathToken.Matches(jsonPath).Select(m => m.Groups[1].Success ? m.Groups[1].Value : "[*]").ToList();
-        var changed = segments.Count > 0 && segments[^1] != "[*]" && !op.Contains("dropped", StringComparison.Ordinal) && op is not ("emptied" or "first-duplicated")
-            ? EditField(Resolve(root, segments[..^1]), segments[^1], op)
-            : EditArray(Resolve(root, segments), op);
+        var arrayOp = op.Contains("dropped", StringComparison.Ordinal) || op is "emptied" or "first-duplicated";
+        var changed = segments.Count == 0 || arrayOp
+            ? EditArray(Resolve(root, segments), op)
+            : segments[^1] == "[*]"
+                ? EditElements(Resolve(root, segments[..^1]), op) // a value operator on the elements of an array, e.g. $.features[*] str+x
+                : EditField(Resolve(root, segments[..^1]), segments[^1], op);
         return changed ? response with { Body = root.ToJsonString() } : null;
     };
 
@@ -243,23 +246,7 @@ public static class GeneratedMutants
                 continue;
             }
 
-            if (parent[name] is not JsonValue value)
-            {
-                continue;
-            }
-
-            JsonNode? replacement = (op, value.GetValueKind()) switch
-            {
-                ("str+x", JsonValueKind.String) => value.GetValue<string>() + "x",
-                ("date+1", JsonValueKind.String) when DateOnly.TryParseExact(value.GetValue<string>(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-                    => d.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                ("num+1", JsonValueKind.Number) when value.TryGetValue(out long l) => l + 1,
-                ("num+1", JsonValueKind.Number) => value.GetValue<decimal>() + 1,
-                ("flip", JsonValueKind.True) => false,
-                ("flip", JsonValueKind.False) => true,
-                _ => null,
-            };
-            if (replacement is not null)
+            if (parent[name] is JsonValue value && Replacement(value, op) is { } replacement)
             {
                 parent[name] = replacement;
                 changed = true;
@@ -268,6 +255,37 @@ public static class GeneratedMutants
 
         return changed;
     }
+
+    private static bool EditElements(List<JsonNode> nodes, string op)
+    {
+        var changed = false;
+        foreach (var array in nodes.OfType<JsonArray>())
+        {
+            for (var i = 0; i < array.Count; i++)
+            {
+                if (array[i] is JsonValue value && Replacement(value, op) is { } replacement)
+                {
+                    array[i] = replacement;
+                    changed = true;
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    private static JsonNode? Replacement(JsonValue value, string op) =>
+        (op, value.GetValueKind()) switch
+        {
+            ("str+x", JsonValueKind.String) => value.GetValue<string>() + "x",
+            ("date+1", JsonValueKind.String) when DateOnly.TryParseExact(value.GetValue<string>(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+                => d.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ("num+1", JsonValueKind.Number) when value.TryGetValue(out long l) => l + 1,
+            ("num+1", JsonValueKind.Number) => value.GetValue<decimal>() + 1,
+            ("flip", JsonValueKind.True) => false,
+            ("flip", JsonValueKind.False) => true,
+            _ => null,
+        };
 
     private static bool EditArray(List<JsonNode> nodes, string op)
     {
