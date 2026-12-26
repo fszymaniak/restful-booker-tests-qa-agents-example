@@ -19,6 +19,7 @@ Automated API and UI tests for two third-party demos: the restful-booker API and
 ## Agents
 
 - `.claude/agents/mutation-gap-hunter.md` runs the mutation testing and closes the gaps it finds. Every test it adds must kill a named mutant or reproduce a real bug.
+- `.claude/agents/gap-hunt-reviewer.md` reviews the gap hunter's pull requests: it replays every claimed kill on the base and the head, checks that the measurement was not touched and no assertion was weakened, and gives a verdict. It does not fix, approve or merge; the owner still reviews.
 
 ## Pull requests
 
