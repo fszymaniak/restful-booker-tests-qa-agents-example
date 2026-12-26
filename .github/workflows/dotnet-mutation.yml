@@ -4,12 +4,13 @@ name: .NET mutation testing
 # Each mutant fakes one defect in the responses the tests see (see
 # dotnet/tests/RestfulBooker.Tests.Common/Mutation/Mutants.cs); a mutant that no
 # test notices "survives" and points at a gap in the suite. On demand only: a full
-# run takes around 10 minutes and the score is a review aid, not a gate.
+# hand-written run takes around 10 minutes, a generated UI run about an hour,
+# and the score is a review aid, not a gate.
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "hand-written: the curated catalog in Mutants.cs. generated: mutants derived from recorded API traffic (API suite only)."
+        description: "hand-written: the curated catalog in Mutants.cs. generated: mutants derived from recorded traffic (API responses, and the browser's /ui-api responses for the UI suite)."
         type: choice
         options: [hand-written, generated]
         default: hand-written
@@ -47,9 +48,9 @@ env:
 
 jobs:
   mutation:
-    name: Mutation testing (${{ inputs.mode }}, ${{ inputs.mode == 'generated' && 'api' || inputs.suite }})
+    name: Mutation testing (${{ inputs.mode }}, ${{ inputs.suite }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180 # generated mode with suite "all" runs both generated catalogs
     steps:
       - uses: actions/checkout@v7
 
@@ -65,7 +66,7 @@ jobs:
       - name: Start systems under test
         working-directory: .
         env:
-          SUITE: ${{ inputs.mode == 'generated' && 'api' || inputs.suite }}
+          SUITE: ${{ inputs.suite }}
         run: |
           services=""
           [ "$SUITE" != "ui" ] && services="$services restful-booker"
@@ -76,12 +77,12 @@ jobs:
         run: dotnet build RestfulBooker.slnx -c Release
 
       - name: Install Playwright browser
-        if: inputs.mode != 'generated' && inputs.suite != 'api'
+        if: inputs.suite != 'api'
         run: pwsh tests/RestfulBooker.Ui.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
       - name: Run mutants
         env:
-          SUITE: ${{ inputs.mode == 'generated' && 'api' || inputs.suite }}
+          SUITE: ${{ inputs.suite }}
           GENERATED: ${{ inputs.mode == 'generated' }}
           MUTANTS: ${{ inputs.mutants }}
           FAIL_ON_SURVIVORS: ${{ inputs.fail-on-survivors }}

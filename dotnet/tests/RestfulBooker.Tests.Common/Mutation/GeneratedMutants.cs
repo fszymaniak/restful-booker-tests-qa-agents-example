@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace RestfulBooker.Tests.Common.Mutation;
 
-/// <summary>One API response captured during the baseline run (see <see cref="RecordingHandler"/>).</summary>
+/// <summary>One API or /ui-api response captured during the baseline run (see <see cref="RecordingHandler"/>).</summary>
 public sealed record RecordedResponse(string Method, string Path, int Status, string? MediaType, string Body);
 
 /// <summary>
@@ -19,7 +19,7 @@ public static class GeneratedMutants
 {
     public const string Prefix = "gen";
 
-    /// <summary>When set, the API suite records every response to this JSONL file.</summary>
+    /// <summary>When set, the API suite records every response to this JSONL file (the UI suite: every /ui-api response the browser receives).</summary>
     public const string RecordVariable = "RB_RECORD";
 
     public static string? RecordingFile => Environment.GetEnvironmentVariable(RecordVariable) is { Length: > 0 } f ? f : null;
@@ -28,7 +28,7 @@ public static class GeneratedMutants
     private static readonly Dictionary<int, int> StatusNeighbour = new()
     {
         [200] = 201, [201] = 200, [400] = 422, [401] = 403, [403] = 401,
-        [404] = 400, [405] = 404, [418] = 406, [500] = 503,
+        [404] = 400, [405] = 404, [409] = 400, [418] = 406, [500] = 503,
     };
 
     private static readonly Regex IsoDate = new(@"^\d{4}-\d{2}-\d{2}$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -45,11 +45,22 @@ public static class GeneratedMutants
             : "value";
     }
 
-    /// <summary>Path with every segment after the first replaced by {id}: /booking/123 becomes /booking/{id}.</summary>
+    /// <summary>Prefix of the paths the browser calls; a template that starts with it belongs to the UI suite.</summary>
+    public const string UiPrefix = "/ui-api/";
+
+    /// <summary>"ui" for /ui-api paths, "api" otherwise.</summary>
+    public static string Suite(string template) => template.StartsWith(UiPrefix, StringComparison.Ordinal) ? "ui" : "api";
+
+    /// <summary>
+    /// API: every segment after the first becomes {id} (/booking/123 becomes /booking/{id}).
+    /// UI: only numeric segments do, because /ui-api has named sub-resources (/ui-api/message/count, /ui-api/report/room/1).
+    /// </summary>
     public static string Template(string path)
     {
         var segments = path.Split('/');
-        return string.Join('/', segments.Select((s, i) => i >= 2 && s.Length > 0 ? "{id}" : s));
+        return Suite(path) == "ui"
+            ? string.Join('/', segments.Select(s => s.Length > 0 && s.All(char.IsAsciiDigit) ? "{id}" : s))
+            : string.Join('/', segments.Select((s, i) => i >= 2 && s.Length > 0 ? "{id}" : s));
     }
 
     public static Mutant Parse(string id)
@@ -61,9 +72,11 @@ public static class GeneratedMutants
         }
 
         var (method, template, jsonPath, op) = (parts[1], parts[2], parts[4], parts[5]);
-        var pattern = "^" + string.Join('/', template.Split('/').Select(s => s == "{id}" ? "[^/]+" : Regex.Escape(s))) + "$";
+        var suite = Suite(template);
+        var idPattern = suite == "ui" ? @"\d+" : "[^/]+";
+        var pattern = "^" + string.Join('/', template.Split('/').Select(s => s == "{id}" ? idPattern : Regex.Escape(s))) + "$";
         var where = jsonPath == "-" ? string.Empty : $" {jsonPath}";
-        return new Mutant(id, "api", $"{method} {template} ({status}):{where} {op}", method, pattern, Mutator(status, jsonPath, op));
+        return new Mutant(id, suite, $"{method} {template} ({status}):{where} {op}", method, pattern, Mutator(status, jsonPath, op));
     }
 
     public static IReadOnlyList<Mutant> FromRecording(IEnumerable<RecordedResponse> responses)

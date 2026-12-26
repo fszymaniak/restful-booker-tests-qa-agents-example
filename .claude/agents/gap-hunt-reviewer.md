@@ -52,7 +52,7 @@ The pull request description is a claim. A score, a "killed by" table or "baseli
 
 5. **Check the baseline on the head.** Run the suites the change touches with no mutant (`dotnet test tests/RestfulBooker.Api.Tests -c Release --no-build`, and the UI suite if it changed). Run it twice when a new test depends on timing or ordering; a flaky kill is a finding.
 
-6. **Check the score.** When the report gives a score, re-measure the catalog on the head (`--generated`, `--suite api`, `--suite ui`) and compare per catalog and category. If a full run is too slow, say which part you measured.
+6. **Check the score.** When the report gives a score, re-measure the catalog on the head (`--generated`, `--generated --suite ui`, `--suite api`, `--suite ui`) and compare per catalog and category. If a full run is too slow, say which part you measured.
 
 7. **Check the survivors left alive and the honesty.** For every survivor the report leaves alive, judge whether the reason holds (is it really equivalent, really undocumented and unused?). Check that the report says plainly when a kill pins something cosmetic, and that a new bug found by the gap hunter was reported and not filed or hidden.
 

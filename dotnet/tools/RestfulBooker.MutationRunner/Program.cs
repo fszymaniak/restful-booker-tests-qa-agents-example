@@ -12,8 +12,10 @@ using RestfulBooker.Tests.Common.Mutation;
 //   dotnet run --project tools/RestfulBooker.MutationRunner -- [--suite api|ui|all]
 //       [--mutant <id>]... [--generated] [--configuration Release] [--output mutation-results] [--fail-on-survivors]
 //
-// --generated (API suite only) replaces the hand-written catalog: the baseline run records every
-// response, and the mutants are derived from that recording (see GeneratedMutants).
+// --generated replaces the hand-written catalog: the baseline run records every response (API: the
+// HttpClient's, UI: the browser's /ui-api calls), and the mutants are derived from that recording
+// (see GeneratedMutants). Without --suite it covers the API suite only, as before, unless the
+// --mutant ids name generated UI mutants.
 //
 // Run from the dotnet/ folder, after building the test projects with the same configuration.
 
@@ -25,7 +27,7 @@ var projects = new Dictionary<string, string>(StringComparer.Ordinal)
     ["api"] = "tests/RestfulBooker.Api.Tests",
     ["ui"] = "tests/RestfulBooker.Ui.Tests",
 };
-var suites = options.Generated ? ["api"] : options.Suite == "all" ? ["api", "ui"] : new[] { options.Suite };
+var suites = options.Suite == "all" ? ["api", "ui"] : new[] { options.Suite };
 var recording = Path.Combine(options.Output, "recording.jsonl");
 var results = new List<MutantResult>();
 
@@ -154,7 +156,8 @@ internal sealed record Options(string Suite, IReadOnlySet<string> Mutants, bool 
 {
     public static Options Parse(string[] args)
     {
-        string suite = "all", configuration = "Release", output = "mutation-results";
+        string? suite = null;
+        string configuration = "Release", output = "mutation-results";
         var mutants = new HashSet<string>(StringComparer.Ordinal);
         var failOnSurvivors = false;
         var generated = false;
@@ -172,14 +175,12 @@ internal sealed record Options(string Suite, IReadOnlySet<string> Mutants, bool 
             }
         }
 
+        // Without --suite, --generated measures the API suite, or the suites of the generated ids given with --mutant.
+        var idSuites = mutants.Where(GeneratedMutants.IsGenerated).Select(id => GeneratedMutants.Parse(id).Suite).Distinct().ToList();
+        suite ??= !generated ? "all" : idSuites.Count == 1 ? idSuites[0] : idSuites.Count > 1 ? "all" : "api";
         if (suite is not ("api" or "ui" or "all"))
         {
             throw new ArgumentException("--suite must be api, ui or all.");
-        }
-
-        if (generated && suite == "ui")
-        {
-            throw new ArgumentException("--generated covers the API suite only.");
         }
 
         var unknown = mutants.Where(id => !GeneratedMutants.IsGenerated(id) && RestfulBooker.Tests.Common.Mutation.Mutants.All.All(m => m.Id != id)).ToList();

@@ -25,6 +25,10 @@ public abstract class UiTestBase : PageTest
         {
             await InjectAsync(mutant);
         }
+        else if (GeneratedMutants.RecordingFile is { } recording)
+        {
+            await RecordAsync(recording);
+        }
 
         await Context.Tracing.StartAsync(new TracingStartOptions { Screenshots = true, Snapshots = true, Sources = true });
     }
@@ -58,16 +62,36 @@ public abstract class UiTestBase : PageTest
             }
 
             var response = await route.FetchAsync();
-            var original = new MutantResponse(response.Status, await response.TextAsync(), null);
+            var original = new MutantResponse(response.Status, await response.TextAsync(), MediaType(response));
             if (mutant.Mutate(original) is { } mutated)
             {
-                await route.FulfillAsync(new() { Response = response, Status = mutated.Status, Body = mutated.Body });
+                await route.FulfillAsync(new()
+                {
+                    Response = response,
+                    Status = mutated.Status,
+                    Body = mutated.Body,
+                    ContentType = mutated.MediaType == original.MediaType ? null : mutated.MediaType,
+                });
             }
             else
             {
                 await route.FulfillAsync(new() { Response = response });
             }
         });
+
+    /// <summary>Records every /ui-api response the browser receives, as input for the generated UI mutants.</summary>
+    private async Task RecordAsync(string file) =>
+        await Context.RouteAsync("**/ui-api/**", async route =>
+        {
+            var request = route.Request;
+            var response = await route.FetchAsync();
+            RecordingHandler.Append(file, new RecordedResponse(
+                request.Method, new Uri(request.Url).AbsolutePath, response.Status, MediaType(response), await response.TextAsync()));
+            await route.FulfillAsync(new() { Response = response });
+        });
+
+    private static string? MediaType(IAPIResponse response) =>
+        response.Headers.TryGetValue("content-type", out var value) ? value.Split(';')[0].Trim() : null;
 
     private static string Sanitize(string name) =>
         string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c is '"' or ' ' ? '_' : c));
