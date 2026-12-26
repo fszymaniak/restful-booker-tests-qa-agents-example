@@ -4,8 +4,7 @@ name: .NET mutation testing
 # Each mutant fakes one defect in the responses the tests see (see
 # dotnet/tests/RestfulBooker.Tests.Common/Mutation/Mutants.cs); a mutant that no
 # test notices "survives" and points at a gap in the suite. On demand only: a full
-# hand-written run takes around 10 minutes, a generated UI run about 1.5 hours (see the
-# false-kill note in dotnet/README.md),
+# hand-written run takes around 10 minutes, a generated UI run about 1.5 hours,
 # and the score is a review aid, not a gate.
 on:
   workflow_dispatch:

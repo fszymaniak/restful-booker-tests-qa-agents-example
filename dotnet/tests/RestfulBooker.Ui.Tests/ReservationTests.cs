@@ -12,13 +12,33 @@ public sealed class ReservationTests : UiTestBase
     private const int OneNightLabelIssue = 17;
     private const int DoubleBookingCrashIssue = 18;
 
+    private RoomApi? roomApi;
+    private int? ownRoomId;
+
+    [TearDown]
+    public async Task DeleteOwnRoom()
+    {
+        if (roomApi is null)
+        {
+            return;
+        }
+
+        if (ownRoomId is { } roomId)
+        {
+            await roomApi.DeleteRoomAsync(roomId);
+        }
+
+        await roomApi.DisposeAsync();
+        (roomApi, ownRoomId) = (null, null);
+    }
+
     [Test]
     [Category("Smoke")]
     [Category("E2E")]
     public async Task ReserveRoom_WithValidGuest_ConfirmsTheBookedDates()
     {
         var (checkIn, checkOut) = TestData.FutureStay(nights: 2);
-        var reservation = await OpenFirstRoomAsync(checkIn, checkOut);
+        var reservation = await OpenOwnRoomAsync(checkIn, checkOut);
 
         await reservation.OpenGuestFormAsync();
         await reservation.SubmitGuestAsync(Guest.Random());
@@ -32,14 +52,14 @@ public sealed class ReservationTests : UiTestBase
     public async Task Calendar_AfterReservation_ShowsTheBookedDatesAsUnavailable()
     {
         var (checkIn, checkOut) = TestData.FutureStay(nights: 2);
-        var booking = await OpenFirstRoomAsync(checkIn, checkOut);
+        var booking = await OpenOwnRoomAsync(checkIn, checkOut);
         await booking.OpenGuestFormAsync();
         await booking.SubmitGuestAsync(Guest.Random());
         await Expect(booking.Confirmation).ToBeVisibleAsync();
 
         // A fresh visit for other dates: the calendar must now block the booked stay.
         var (otherCheckIn, otherCheckOut) = TestData.FutureStay(nights: 1);
-        var later = await OpenFirstRoomAsync(otherCheckIn, otherCheckOut);
+        var later = await OpenOwnRoomAsync(otherCheckIn, otherCheckOut);
         await later.ShowMonthAsync(checkIn);
 
         await Expect(later.UnavailableInWeekOf(checkIn)).Not.ToHaveCountAsync(0);
@@ -52,12 +72,12 @@ public sealed class ReservationTests : UiTestBase
     public async Task ReserveRoom_ForDatesAlreadyBooked_IsRefused_ButThePageCrashes()
     {
         var (checkIn, checkOut) = TestData.FutureStay(nights: 2);
-        var first = await OpenFirstRoomAsync(checkIn, checkOut);
+        var first = await OpenOwnRoomAsync(checkIn, checkOut);
         await first.OpenGuestFormAsync();
         await first.SubmitGuestAsync(Guest.Random());
         await Expect(first.Confirmation).ToBeVisibleAsync();
 
-        var second = await OpenFirstRoomAsync(checkIn, checkOut);
+        var second = await OpenOwnRoomAsync(checkIn, checkOut);
         await second.OpenGuestFormAsync();
         var refusal = await Page.RunAndWaitForResponseAsync(
             () => second.SubmitGuestAsync(Guest.Random()),
@@ -117,6 +137,22 @@ public sealed class ReservationTests : UiTestBase
         var nightly = await home.NightlyPriceOnCardAsync(roomId);
         var (checkIn, checkOut) = TestData.FutureStay(nights);
         return (nightly, await new ReservationPage(Page).OpenAsync(roomId, checkIn, checkOut));
+    }
+
+    /// <summary>
+    /// For tests that book: opens the home page, then the reservation page of a room created for
+    /// this test only, so its random dates cannot clash with bookings left by other tests or runs.
+    /// </summary>
+    private async Task<ReservationPage> OpenOwnRoomAsync(DateOnly checkIn, DateOnly checkOut)
+    {
+        if (ownRoomId is null)
+        {
+            roomApi = await RoomApi.LoginAsync(Playwright);
+            ownRoomId = await roomApi.CreateRoomAsync();
+        }
+
+        await new HomePage(Page).OpenAsync();
+        return await new ReservationPage(Page).OpenAsync(ownRoomId.Value, checkIn, checkOut);
     }
 
     private async Task<ReservationPage> OpenFirstRoomAsync(DateOnly checkIn, DateOnly checkOut)
