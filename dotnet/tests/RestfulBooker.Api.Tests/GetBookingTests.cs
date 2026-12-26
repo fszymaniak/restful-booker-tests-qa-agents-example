@@ -54,6 +54,7 @@ public sealed class GetBookingTests : ApiTestBase
         var response = await Api.GetBookingAsync(int.MaxValue);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Body.ShouldBe("Not Found");
     }
 
     [TestCase("abc")]
@@ -63,5 +64,6 @@ public sealed class GetBookingTests : ApiTestBase
         var response = await Api.GetBookingAsync(id);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Body.ShouldBe("Not Found");
     }
 }
