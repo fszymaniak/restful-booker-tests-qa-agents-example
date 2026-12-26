@@ -26,11 +26,12 @@ A gap is a **surviving mutant**: a small, planted defect in the responses the te
    ```
    Always use the local containers (`RESTFUL_BOOKER_API_URL=http://localhost:3001`, `RESTFUL_BOOKER_UI_URL=http://localhost:8080`). Mutating the public demos would mix planted defects with real ones.
 
-2. **Measure.** Run both catalogs for the API suite, and the UI catalog if a browser is available:
+2. **Measure.** Run both catalogs for the API suite, and both UI catalogs if a browser is available (the generated UI catalog takes about an hour):
    ```bash
    dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --generated --output mutation-results/generated
    dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --suite api --output mutation-results/hand-written
    dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --suite ui --output mutation-results/ui
+   dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --generated --suite ui --output mutation-results/generated-ui
    ```
    The runner refuses to run mutants when the baseline is red; fix the baseline first. The survivors are in each `report.md` and `report.json` (`status` is `survived` or `error`). A mutant with status `error` is not a survivor: read its log and report it.
 

@@ -99,23 +99,26 @@ dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build --
 
 Results go to `mutation-results/` (`report.md`, `report.json`, a TRX and a log per run). A survivor is a defect the suite would let through: write the test that kills it, or record why it does not matter. Run against the local containers: a mutant run on the public demos would mix planted defects with real ones.
 
-### Generated mutants (API)
+### Generated mutants
 
-The hand-written catalog is biased: it was written by someone who knows the tests. `--generated` takes that choice away. The baseline run records every API response (`RB_RECORD`); for each method, path template and status seen, every JSON field then gets every operator that fits its type:
+The hand-written catalog is biased: it was written by someone who knows the tests. `--generated` takes that choice away. The baseline run records every response (`RB_RECORD`): for the API suite every response the `HttpClient` receives, for the UI suite every `/ui-api/*` response the browser receives. For each method, path template and status seen, every JSON field then gets every operator that fits its type:
 
 | Category | Operators | Meaning |
 |---|---|---|
 | value | string `+x`, ISO date `+1 day`, number `+1`, bool flipped; arrays: first / last dropped, emptied, first duplicated; plain-text body `+x` | The response stays schema-valid, only the data is wrong. **This is the honest score.** |
 | shape | field dropped, JSON served as `text/plain` | The contract is broken; the strict JSON options kill these for free. |
-| status | a neighbouring code (200↔201, 403→401, 404→400, 500→503, …) | |
+| status | a neighbouring code (200↔201, 403→401, 404→400, 409→400, 500→503, …) | |
 
-The mutant id is the whole recipe (`gen GET /booking/{id} 200 $.bookingdates.checkin date+1`), so a survivor can be replayed with `--mutant "<id>"`. XML bodies only get status mutants.
+The mutant id is the whole recipe (`gen GET /booking/{id} 200 $.bookingdates.checkin date+1`), so a survivor can be replayed with `--mutant "<id>"`. XML bodies only get status mutants. UI ids keep named path segments and only turn numeric ones into `{id}` (`gen GET /ui-api/report/room/{id} 200 $[*].title str+x`); a UI mutant is planted with the same `**/ui-api/**` route as the hand-written ones.
 
 ```bash
-dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --generated
+dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --generated               # API suite
+dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --generated --suite ui    # UI suite
 ```
 
-Limits: the hand-written mutants flatter the suite (use `--generated` for the API); and a response mutant cannot plant a defect the client never sees (for example, a booking stored with the wrong price but echoed correctly is only caught by a test that reads it back).
+A generated UI id given with `--mutant` selects the UI suite on its own. The UI catalog has around 180 mutants, so a full run takes about 1.5 hours. Watch out for false kills there: the reservation tests book random dates in the first room and never cancel them, so over a long run the calendar fills up and a reservation test fails for a date clash, not for the mutant. Recreate the containers every 15 mutants or so (`docker compose -f sut/docker-compose.yml down` and `up`), and replay a mutant that only a reservation test killed on fresh containers before you trust the kill.
+
+Limits: the hand-written mutants flatter the suite (use `--generated`); a UI response mutant only reaches what the browser fetches from `/ui-api`, not what the site renders on the server; and a response mutant cannot plant a defect the client never sees (for example, a booking stored with the wrong price but echoed correctly is only caught by a test that reads it back).
 
 ## CI
 
