@@ -116,7 +116,7 @@ dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build --
 dotnet run --project tools/RestfulBooker.MutationRunner -c Release --no-build -- --generated --suite ui    # UI suite
 ```
 
-A generated UI id given with `--mutant` selects the UI suite on its own. The UI catalog has around 180 mutants, so a full run takes about an hour.
+A generated UI id given with `--mutant` selects the UI suite on its own. The UI catalog has around 180 mutants, so a full run takes about 1.5 hours. Watch out for false kills there: the reservation tests book random dates in the first room and never cancel them, so over a long run the calendar fills up and a reservation test fails for a date clash, not for the mutant. Recreate the containers every 15 mutants or so (`docker compose -f sut/docker-compose.yml down` and `up`), and replay a mutant that only a reservation test killed on fresh containers before you trust the kill.
 
 Limits: the hand-written mutants flatter the suite (use `--generated`); a UI response mutant only reaches what the browser fetches from `/ui-api`, not what the site renders on the server; and a response mutant cannot plant a defect the client never sees (for example, a booking stored with the wrong price but echoed correctly is only caught by a test that reads it back).
 
